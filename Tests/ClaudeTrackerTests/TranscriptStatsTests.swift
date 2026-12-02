@@ -1,0 +1,114 @@
+import Foundation
+import Testing
+@testable import ClaudeTracker
+
+/// Synthetic transcript lines shaped like Claude Code's JSONL. No real data.
+enum Line {
+    static func assistant(id: String, input: Int = 10, output: Int = 5, cacheRead: Int = 100, cacheCreation: Int = 20,
+                          stop: String? = "end_turn", model: String = "claude-opus-5-5",
+                          time: String = "2026-12-02T10:00:00.000Z", sidechain: Bool = false) -> Data {
+        let stopJSON = stop.map { "\"\($0)\"" } ?? "null"
+        return Data("""
+        {"type":"assistant","isSidechain":\(sidechain),"timestamp":"\(time)","message":{"id":"\(id)","model":"\(model)","stop_reason":\(stopJSON),"content":[{"type":"text","text":"hi"}],"usage":{"input_tokens":\(input),"cache_creation_input_tokens":\(cacheCreation),"cache_read_input_tokens":\(cacheRead),"output_tokens":\(output)}}}
+        """.utf8)
+    }
+
+    static func user(time: String = "2026-12-02T10:00:00.000Z", meta: Bool = false) -> Data {
+        Data(#"{"type":"user","isMeta":\#(meta),"timestamp":"\#(time)","message":{"role":"user","content":"do the thing"}}"#.utf8)
+    }
+
+    static func title(_ text: String) -> Data {
+        Data(#"{"type":"ai-title","aiTitle":"\#(text)"}"#.utf8)
+    }
+}
+
+@Suite("TranscriptStats")
+struct TranscriptStatsTests {
+    @Test func sumsTokensAcrossMessages() {
+        var stats = TranscriptStats()
+        stats.consume(Line.assistant(id: "a", input: 10, output: 5, cacheRead: 100, cacheCreation: 20))
+        stats.consume(Line.assistant(id: "b", input: 1, output: 2, cacheRead: 3, cacheCreation: 4))
+        #expect(stats.totals == TokenTotals(input: 11, output: 7, cacheRead: 103, cacheCreation: 24))
+        #expect(stats.assistantMessages == 2)
+    }
+
+    /// Claude Code writes one line per content block, repeating the same usage.
+    /// Counting every line inflated totals about 2.4 times on a real transcript.
+    @Test func countsRepeatedMessageIDOnce() {
+        var stats = TranscriptStats()
+        for _ in 0..<3 { stats.consume(Line.assistant(id: "same", output: 5)) }
+        #expect(stats.totals.output == 5)
+        #expect(stats.assistantMessages == 1)
+    }
+
+    @Test func contextIsLatestInputPlusCache() {
+        var stats = TranscriptStats()
+        stats.consume(Line.assistant(id: "a", input: 10, cacheRead: 100, cacheCreation: 20))
+        stats.consume(Line.assistant(id: "b", input: 2, cacheRead: 500, cacheCreation: 30))
+        #expect(stats.contextTokens == 532)
+    }
+
+    @Test func subagentLinesAreIgnored() {
+        var stats = TranscriptStats()
+        stats.consume(Line.assistant(id: "main", output: 5))
+        stats.consume(Line.assistant(id: "sub", output: 999, cacheRead: 90_000, sidechain: true))
+        #expect(stats.totals.output == 5)
+        #expect(stats.contextTokens == 130)
+    }
+
+    @Test func activityFollowsTheLastMessage() {
+        var stats = TranscriptStats()
+        #expect(stats.activity == .unknown)
+        stats.consume(Line.user())
+        #expect(stats.activity == .working)
+        stats.consume(Line.assistant(id: "a", stop: "tool_use"))
+        #expect(stats.activity == .working)
+        stats.consume(Line.assistant(id: "b", stop: "end_turn"))
+        #expect(stats.activity == .waitingForYou)
+    }
+
+    @Test func metaUserLinesDontCountAsActivity() {
+        var stats = TranscriptStats()
+        stats.consume(Line.assistant(id: "a", stop: "end_turn"))
+        stats.consume(Line.user(meta: true))
+        #expect(stats.activity == .waitingForYou)
+    }
+
+    @Test func picksUpTitleAndModel() {
+        var stats = TranscriptStats()
+        stats.consume(Line.title("Build the mixer"))
+        stats.consume(Line.assistant(id: "a", model: "claude-sonnet-5-5"))
+        #expect(stats.title == "Build the mixer")
+        #expect(stats.model == "claude-sonnet-5-5")
+    }
+
+    @Test func lastActivityIsTheNewestTimestamp() {
+        var stats = TranscriptStats()
+        stats.consume(Line.assistant(id: "a", time: "2026-12-02T10:05:00.000Z"))
+        stats.consume(Line.user(time: "2026-12-02T10:01:00.000Z"))
+        #expect(stats.lastActivity == TranscriptStats.parseDate("2026-12-02T10:05:00.000Z"))
+    }
+
+    @Test func badAndUnrelatedLinesAreIgnored() {
+        var stats = TranscriptStats()
+        stats.consume(Data("not json".utf8))
+        stats.consume(Data(#"{"type":"file-history-snapshot","snapshot":{}}"#.utf8))
+        stats.consume(Data(#"{"type":"assistant","message":{"id":"x"}}"#.utf8))
+        #expect(stats.totals == TokenTotals())
+    }
+}
+
+@Suite("ContextWindow")
+struct ContextWindowTests {
+    @Test func defaultsToStandard() {
+        #expect(ContextWindow.size(model: "claude-opus-5-5", observedContext: 50_000) == 400_000)
+    }
+
+    @Test func oneMillionModelName() {
+        #expect(ContextWindow.size(model: "claude-opus-5-5[1m]", observedContext: 0) == 1_000_000)
+    }
+
+    @Test func contextPastStandardMeansExtended() {
+        #expect(ContextWindow.size(model: "claude-opus-5-5", observedContext: 450_000) == 1_000_000)
+    }
+}
