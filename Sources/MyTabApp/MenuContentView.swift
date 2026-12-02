@@ -1,5 +1,3 @@
-import AudioCore
-import ClaudeTracker
 import SwiftUI
 
 /// Top level of the menu. One section per feature, picked with a segmented control.
@@ -7,11 +5,11 @@ struct MenuContentView: View {
     enum Section: String, CaseIterable, Identifiable {
         case mixer = "Mixer"
         case claude = "Claude Code"
+        case keepAwake = "Keep Awake"
         var id: String { rawValue }
     }
 
-    let mixer: AppMixer
-    let tracker: ClaudeTracker
+    let model: AppModel
     @AppStorage("menuSection") private var section = Section.mixer
 
     var body: some View {
@@ -23,19 +21,21 @@ struct MenuContentView: View {
             .labelsHidden()
 
             switch section {
-            case .mixer: MixerView(mixer: mixer)
-            case .claude: ClaudeSessionsView(tracker: tracker)
+            case .mixer: MixerView(mixer: model.mixer)
+            case .claude: ClaudeSessionsView(tracker: model.tracker)
+            case .keepAwake: KeepAwakeView(controller: model.keepAwake, claudeWorking: model.tracker.anyWorking)
             }
 
             Divider()
             HStack {
                 if section == .mixer {
-                    Button("Restore all") { mixer.stopAll() }
+                    Button("Restore all") { model.mixer.stopAll() }
                         .help("Stop adjusting every app until you move a slider again")
                 }
                 Spacer()
                 Button("Quit MyTab") {
-                    mixer.stopAll()
+                    model.mixer.stopAll()
+                    model.keepAwake.setMode(.off)
                     NSApplication.shared.terminate(nil)
                 }
             }

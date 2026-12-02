@@ -14,12 +14,15 @@ let package = Package(
         .target(name: "AudioCore", dependencies: ["Mixer"]),
         // Reads Claude Code's local session and transcript files.
         .target(name: "ClaudeTracker"),
+        // Stops the Mac sleeping, on demand or while Claude Code works.
+        .target(name: "KeepAwake"),
         // Menu bar app shell. Wiring only.
-        .executableTarget(name: "MyTabApp", dependencies: ["AudioCore", "Mixer", "ClaudeTracker"]),
+        .executableTarget(name: "MyTabApp", dependencies: ["AudioCore", "Mixer", "ClaudeTracker", "KeepAwake"]),
         // Developer tool for checking modules from the terminal.
         .executableTarget(name: "mytab-debug", dependencies: ["ClaudeTracker"]),
         .testTarget(name: "MixerTests", dependencies: ["Mixer"]),
         .testTarget(name: "AudioCoreTests", dependencies: ["AudioCore"]),
         .testTarget(name: "ClaudeTrackerTests", dependencies: ["ClaudeTracker"]),
+        .testTarget(name: "KeepAwakeTests", dependencies: ["KeepAwake"]),
     ]
 )

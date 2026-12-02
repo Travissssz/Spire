@@ -1,10 +1,21 @@
 import Foundation
 import Observation
 
-/// Live view of running Claude Code sessions for the UI.
+/// Live view of running Claude Code sessions and their subagents for the UI.
 @MainActor
 @Observable
 public final class ClaudeTracker {
+    public struct SubagentRow: Identifiable, Equatable {
+        public let id: String
+        public let type: String
+        public let description: String?
+        public let isFinished: Bool
+        public let stats: TranscriptStats
+        public let contextWindow: Int
+
+        public var contextFraction: Double { fraction(stats.contextTokens, of: contextWindow) }
+    }
+
     public struct Row: Identifiable, Equatable {
         public let id: String
         public let pid: Int32
@@ -13,17 +24,36 @@ public final class ClaudeTracker {
         public let startDate: Date?
         public let stats: TranscriptStats
         public let contextWindow: Int
+        public let subagents: [SubagentRow]
 
         /// Share of the context window in use, from 0 to 1.
-        public var contextFraction: Double {
-            contextWindow > 0 ? min(Double(stats.contextTokens) / Double(contextWindow), 1) : 0
+        public var contextFraction: Double { fraction(stats.contextTokens, of: contextWindow) }
+
+        public var runningSubagents: [SubagentRow] { subagents.filter { !$0.isFinished } }
+
+        /// Tokens for the main conversation plus every subagent.
+        public var totalsIncludingSubagents: TokenTotals {
+            subagents.reduce(stats.totals) { sum, agent in
+                TokenTotals(
+                    input: sum.input + agent.stats.totals.input,
+                    output: sum.output + agent.stats.totals.output,
+                    cacheRead: sum.cacheRead + agent.stats.totals.cacheRead,
+                    cacheCreation: sum.cacheCreation + agent.stats.totals.cacheCreation
+                )
+            }
         }
     }
 
     public private(set) var rows: [Row] = []
+    /// Called whenever `rows` changes, even while no view is showing them.
+    @ObservationIgnored public var onRowsChange: (([Row]) -> Void)?
+
+    /// True while any session's main conversation is mid-task.
+    public var anyWorking: Bool { rows.contains { $0.stats.currentTaskStart != nil } }
 
     private let registry: SessionRegistry
-    private var readers: [String: TranscriptReader] = [:]
+    /// Readers keyed by transcript path, for main sessions and subagents alike.
+    private var readers: [URL: TranscriptReader] = [:]
     @ObservationIgnored private var watcher: DirectoryWatcher?
 
     public init(registry: SessionRegistry = SessionRegistry(), watch: Bool = true) {
@@ -37,30 +67,50 @@ public final class ClaudeTracker {
 
     /// Re-reads the session list and any new transcript lines.
     public func refresh() {
-        let sessions = registry.liveSessions()
-        var newReaders: [String: TranscriptReader] = [:]
-        var newRows: [Row] = []
-        for session in sessions {
-            let reader: TranscriptReader?
-            if let existing = readers[session.sessionId] {
-                reader = existing
-            } else {
-                reader = registry.transcriptURL(for: session).map(TranscriptReader.init)
+        var usedReaders: [URL: TranscriptReader] = [:]
+
+        func stats(for url: URL, includeSidechain: Bool) -> TranscriptStats {
+            let reader = readers[url] ?? TranscriptReader(url: url, includeSidechain: includeSidechain)
+            try? reader.update()
+            usedReaders[url] = reader
+            return reader.stats
+        }
+
+        let newRows = registry.liveSessions().map { session -> Row in
+            let transcript = registry.transcriptURL(for: session)
+            let mainStats = transcript.map { stats(for: $0, includeSidechain: false) } ?? TranscriptStats()
+            let subagents = transcript.map { registry.subagents(forTranscript: $0) } ?? []
+            let subagentRows = subagents.map { file -> SubagentRow in
+                let agentStats = stats(for: file.transcript, includeSidechain: true)
+                return SubagentRow(
+                    id: file.id,
+                    type: file.meta?.agentType ?? "subagent",
+                    description: file.meta?.description,
+                    isFinished: file.meta?.finished ?? false,
+                    stats: agentStats,
+                    contextWindow: ContextWindow.size(model: agentStats.model ?? file.meta?.model,
+                                                      observedContext: agentStats.contextTokens)
+                )
             }
-            try? reader?.update()
-            if let reader { newReaders[session.sessionId] = reader }
-            let stats = reader?.stats ?? TranscriptStats()
-            newRows.append(Row(
+            return Row(
                 id: session.sessionId,
                 pid: session.pid,
                 project: session.projectName,
-                title: stats.title,
+                title: mainStats.title,
                 startDate: session.startDate,
-                stats: stats,
-                contextWindow: ContextWindow.size(model: stats.model, observedContext: stats.contextTokens)
-            ))
+                stats: mainStats,
+                contextWindow: ContextWindow.size(model: mainStats.model, observedContext: mainStats.contextTokens),
+                subagents: subagentRows
+            )
         }
-        readers = newReaders
-        if newRows != rows { rows = newRows }
+        readers = usedReaders
+        if newRows != rows {
+            rows = newRows
+            onRowsChange?(newRows)
+        }
     }
+}
+
+private func fraction(_ used: Int, of window: Int) -> Double {
+    window > 0 ? min(Double(used) / Double(window), 1) : 0
 }

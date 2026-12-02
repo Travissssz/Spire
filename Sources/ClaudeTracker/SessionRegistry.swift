@@ -56,7 +56,38 @@ public struct SessionRegistry {
             .first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
+    /// Subagent transcripts for a session. They live next to the main
+    /// transcript, in `<session id>/subagents/agent-<id>.jsonl`, each with a
+    /// `.meta.json` file describing the agent.
+    public func subagents(forTranscript transcript: URL) -> [SubagentFile] {
+        let folder = transcript.deletingPathExtension().appendingPathComponent("subagents")
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return files
+            .filter { $0.pathExtension == "jsonl" }
+            .map { url in
+                let id = url.deletingPathExtension().lastPathComponent
+                let metaURL = folder.appendingPathComponent("\(id).meta.json")
+                let meta = (try? Data(contentsOf: metaURL)).flatMap { try? JSONDecoder().decode(SubagentMeta.self, from: $0) }
+                return SubagentFile(id: id, transcript: url, meta: meta)
+            }
+            .sorted { $0.id < $1.id }
+    }
+
     public static func processIsAlive(_ pid: Int32) -> Bool {
         kill(pid, 0) == 0 || errno == EPERM
     }
+}
+
+/// What Claude Code records about a subagent in its `.meta.json` file.
+public struct SubagentMeta: Equatable, Sendable, Decodable {
+    public let agentType: String?
+    public let description: String?
+    public let model: String?
+    public let finished: Bool?
+}
+
+public struct SubagentFile: Equatable, Sendable {
+    public let id: String
+    public let transcript: URL
+    public let meta: SubagentMeta?
 }

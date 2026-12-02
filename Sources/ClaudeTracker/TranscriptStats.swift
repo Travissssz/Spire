@@ -30,8 +30,9 @@ public enum SessionActivity: Equatable, Sendable {
 /// Transcript format notes (Claude Code's JSONL, not officially documented)
 /// - Each assistant message can appear on several lines with the same
 ///   `message.id` and the same `usage`. Count each id once.
-/// - `isSidechain: true` lines belong to subagents. They're skipped, so
-///   numbers reflect the main conversation only.
+/// - `isSidechain: true` lines belong to subagents. They're skipped in a
+///   main transcript. Subagents have their own transcripts, read with
+///   `includeSidechain: true`.
 /// - Context in use is the latest message's input plus cache tokens.
 /// - An `ai-title` line carries the session's title in `aiTitle`.
 public struct TranscriptStats: Equatable, Sendable {
@@ -42,9 +43,19 @@ public struct TranscriptStats: Equatable, Sendable {
     public private(set) var lastActivity: Date?
     public private(set) var activity = SessionActivity.unknown
     public private(set) var assistantMessages = 0
+    /// When the task in progress started, meaning the user's latest prompt.
+    /// Nil while Claude is waiting for you.
+    public private(set) var currentTaskStart: Date?
+    /// How long the most recent finished task took, from prompt to final reply.
+    public private(set) var lastTaskDuration: TimeInterval?
+    private var latestPromptDate: Date?
     private var seenMessageIDs: Set<String> = []
+    /// True for subagent transcripts, where every line is a sidechain line.
+    private let includeSidechain: Bool
 
-    public init() {}
+    public init(includeSidechain: Bool = false) {
+        self.includeSidechain = includeSidechain
+    }
 
     /// Reads one JSONL line. Lines that aren't valid JSON, or that the tracker
     /// doesn't care about, are ignored.
@@ -54,19 +65,34 @@ public struct TranscriptStats: Equatable, Sendable {
             self.title = title
             return
         }
-        guard record.isSidechain != true else { return }
+        guard includeSidechain || record.isSidechain != true else { return }
 
         switch record.type {
         case "user":
-            if record.isMeta != true {
+            guard record.isMeta != true else { return }
+            touch(record.timestamp)
+            let date = record.timestamp.flatMap(Self.parseDate)
+            switch record.message?.content?.kind {
+            case .interrupt:
+                // The user pressed Esc. Claude stops and waits.
+                activity = .waitingForYou
+                finishTask(at: date)
+            case .prompt:
                 activity = .working
-                touch(record.timestamp)
+                latestPromptDate = date
+                currentTaskStart = date
+            case .toolResult, .none:
+                activity = .working
+            case .localCommand:
+                // Slash commands like /context run locally. No task starts.
+                break
             }
         case "assistant":
             guard let message = record.message else { return }
             touch(record.timestamp)
             if let stop = message.stopReason {
                 activity = stop == "end_turn" ? .waitingForYou : .working
+                if stop == "end_turn" { finishTask(at: record.timestamp.flatMap(Self.parseDate)) }
             }
             if let model = message.model, !model.hasPrefix("<") { self.model = model }
             guard let usage = message.usage else { return }
@@ -85,6 +111,13 @@ public struct TranscriptStats: Equatable, Sendable {
         default:
             return
         }
+    }
+
+    private mutating func finishTask(at end: Date?) {
+        if let start = latestPromptDate, let end, end >= start {
+            lastTaskDuration = end.timeIntervalSince(start)
+        }
+        currentTaskStart = nil
     }
 
     private mutating func touch(_ timestamp: String?) {
@@ -112,10 +145,48 @@ public struct TranscriptStats: Equatable, Sendable {
         let model: String?
         let stopReason: String?
         let usage: Usage?
+        let content: Content?
 
         enum CodingKeys: String, CodingKey {
-            case id, model, usage
+            case id, model, usage, content
             case stopReason = "stop_reason"
+        }
+    }
+
+    /// A message's content, reduced to what kind of user turn it is.
+    /// Prompts are plain text or text and image blocks. Tool results are
+    /// `tool_result` blocks. An Esc interrupt is a text block that starts
+    /// with "[Request interrupted". Local slash commands start with
+    /// "<command-name>" or "<local-command".
+    private struct Content: Decodable {
+        enum Kind { case prompt, toolResult, interrupt, localCommand }
+        let kind: Kind
+
+        private struct Block: Decodable {
+            let type: String?
+            let text: String?
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if let text = try? container.decode(String.self) {
+                kind = Self.kind(ofText: text)
+                return
+            }
+            let blocks = (try? container.decode([Block].self)) ?? []
+            if blocks.contains(where: { $0.type == "tool_result" }) {
+                kind = .toolResult
+            } else if let text = blocks.first(where: { $0.type == "text" })?.text {
+                kind = Self.kind(ofText: text)
+            } else {
+                kind = .prompt
+            }
+        }
+
+        private static func kind(ofText text: String) -> Kind {
+            if text.hasPrefix("[Request interrupted") { return .interrupt }
+            if text.hasPrefix("<command-name>") || text.hasPrefix("<local-command") { return .localCommand }
+            return .prompt
         }
     }
 

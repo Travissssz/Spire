@@ -17,6 +17,14 @@ enum Line {
         Data(#"{"type":"user","isMeta":\#(meta),"timestamp":"\#(time)","message":{"role":"user","content":"do the thing"}}"#.utf8)
     }
 
+    static func toolResult(time: String = "2026-12-02T10:00:00.000Z") -> Data {
+        Data(#"{"type":"user","timestamp":"\#(time)","toolUseResult":{},"message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}"#.utf8)
+    }
+
+    static func interrupt(time: String = "2026-12-02T10:00:00.000Z") -> Data {
+        Data(#"{"type":"user","timestamp":"\#(time)","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user]"}]}}"#.utf8)
+    }
+
     static func title(_ text: String) -> Data {
         Data(#"{"type":"ai-title","aiTitle":"\#(text)"}"#.utf8)
     }
@@ -95,6 +103,62 @@ struct TranscriptStatsTests {
         stats.consume(Data(#"{"type":"file-history-snapshot","snapshot":{}}"#.utf8))
         stats.consume(Data(#"{"type":"assistant","message":{"id":"x"}}"#.utf8))
         #expect(stats.totals == TokenTotals())
+    }
+}
+
+@Suite("Task timer")
+struct TaskTimerTests {
+    func date(_ text: String) -> Date? { TranscriptStats.parseDate(text) }
+
+    @Test func promptStartsATask() {
+        var stats = TranscriptStats()
+        stats.consume(Line.user(time: "2026-12-02T10:00:00.000Z"))
+        #expect(stats.currentTaskStart == date("2026-12-02T10:00:00.000Z"))
+    }
+
+    @Test func toolResultsDontRestartTheTimer() {
+        var stats = TranscriptStats()
+        stats.consume(Line.user(time: "2026-12-02T10:00:00.000Z"))
+        stats.consume(Line.assistant(id: "a", stop: "tool_use", time: "2026-12-02T10:00:30.000Z"))
+        stats.consume(Line.toolResult(time: "2026-12-02T10:01:00.000Z"))
+        #expect(stats.currentTaskStart == date("2026-12-02T10:00:00.000Z"))
+        #expect(stats.activity == .working)
+    }
+
+    @Test func finalReplyEndsTheTaskAndRecordsDuration() {
+        var stats = TranscriptStats()
+        stats.consume(Line.user(time: "2026-12-02T10:00:00.000Z"))
+        stats.consume(Line.toolResult(time: "2026-12-02T10:01:00.000Z"))
+        stats.consume(Line.assistant(id: "a", stop: "end_turn", time: "2026-12-02T10:02:05.000Z"))
+        #expect(stats.currentTaskStart == nil)
+        #expect(stats.lastTaskDuration == 125)
+    }
+
+    @Test func escInterruptEndsTheTask() {
+        var stats = TranscriptStats()
+        stats.consume(Line.user(time: "2026-12-02T10:00:00.000Z"))
+        stats.consume(Line.interrupt(time: "2026-12-02T10:00:40.000Z"))
+        #expect(stats.activity == .waitingForYou)
+        #expect(stats.currentTaskStart == nil)
+        #expect(stats.lastTaskDuration == 40)
+    }
+
+    @Test func localSlashCommandDoesNotStartATask() {
+        var stats = TranscriptStats()
+        stats.consume(Line.user(time: "2026-12-02T10:00:00.000Z"))
+        stats.consume(Line.assistant(id: "a", stop: "end_turn", time: "2026-12-02T10:00:10.000Z"))
+        stats.consume(Data(#"{"type":"user","timestamp":"2026-12-02T10:05:00.000Z","message":{"role":"user","content":"<command-name>/context</command-name>"}}"#.utf8))
+        #expect(stats.currentTaskStart == nil)
+        #expect(stats.activity == .waitingForYou)
+    }
+
+    @Test func nextPromptStartsANewTask() {
+        var stats = TranscriptStats()
+        stats.consume(Line.user(time: "2026-12-02T10:00:00.000Z"))
+        stats.consume(Line.assistant(id: "a", stop: "end_turn", time: "2026-12-02T10:00:10.000Z"))
+        stats.consume(Line.user(time: "2026-12-02T11:00:00.000Z"))
+        #expect(stats.currentTaskStart == date("2026-12-02T11:00:00.000Z"))
+        #expect(stats.lastTaskDuration == 10)
     }
 }
 

@@ -28,6 +28,16 @@ final class FakeClaudeHome {
         return url
     }
 
+    /// Writes a subagent transcript and meta file next to a session's transcript.
+    func addSubagent(session: String, id: String, lines: [Data], type: String = "Explore", finished: Bool) throws {
+        let folder = root.appendingPathComponent("projects/-tmp-demo/\(session)/subagents")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data((lines.map { String(decoding: $0, as: UTF8.self) }.joined(separator: "\n") + "\n").utf8)
+            .write(to: folder.appendingPathComponent("\(id).jsonl"))
+        let meta = #"{"agentType":"\#(type)","description":"Find files","model":"claude-haiku-5-5","finished":\#(finished)}"#
+        try Data(meta.utf8).write(to: folder.appendingPathComponent("\(id).meta.json"))
+    }
+
     func append(_ text: Data, to url: URL) throws {
         let handle = try FileHandle(forWritingTo: url)
         try handle.seekToEnd()
@@ -131,11 +141,74 @@ struct ClaudeTrackerTests {
         #expect(row.contextFraction == 0.5)
     }
 
+    /// Keep Awake's "while Claude Code works" mode depends on this.
+    @Test func anyWorkingFollowsTheTaskAndNotifies() throws {
+        let home = try FakeClaudeHome()
+        try home.addSession(pid: 100, id: "s1")
+        let url = try home.writeTranscript(id: "s1", [Line.user()])
+        let tracker = ClaudeTracker(registry: SessionRegistry(root: home.root, isAlive: { _ in true }), watch: false)
+        var notified = 0
+        tracker.onRowsChange = { _ in notified += 1 }
+        #expect(tracker.anyWorking)
+
+        try home.append(Line.assistant(id: "a", stop: "end_turn") + Data("\n".utf8), to: url)
+        tracker.refresh()
+        #expect(!tracker.anyWorking)
+        #expect(notified == 1)
+    }
+
     @Test func sessionWithoutTranscriptStillShows() throws {
         let home = try FakeClaudeHome()
         try home.addSession(pid: 100, id: "fresh")
         let tracker = ClaudeTracker(registry: SessionRegistry(root: home.root, isAlive: { _ in true }), watch: false)
         #expect(tracker.rows.map(\.id) == ["fresh"])
         #expect(tracker.rows.first?.stats.totals == TokenTotals())
+    }
+}
+
+@Suite("Subagents")
+@MainActor
+struct SubagentTests {
+    @Test func subagentTranscriptCountsSidechainLines() {
+        var stats = TranscriptStats(includeSidechain: true)
+        stats.consume(Line.assistant(id: "a", output: 9, sidechain: true))
+        #expect(stats.totals.output == 9)
+    }
+
+    @Test func registryFindsSubagentsWithMeta() throws {
+        let home = try FakeClaudeHome()
+        let transcript = try home.writeTranscript(id: "s1", [Line.user()])
+        try home.addSubagent(session: "s1", id: "agent-b", lines: [], finished: true)
+        try home.addSubagent(session: "s1", id: "agent-a", lines: [], finished: false)
+        let registry = SessionRegistry(root: home.root, isAlive: { _ in true })
+        let found = registry.subagents(forTranscript: transcript)
+        #expect(found.map(\.id) == ["agent-a", "agent-b"])
+        #expect(found.first?.meta == SubagentMeta(agentType: "Explore", description: "Find files", model: "claude-haiku-5-5", finished: false))
+    }
+
+    @Test func sessionWithoutSubagentFolderHasNone() throws {
+        let home = try FakeClaudeHome()
+        let transcript = try home.writeTranscript(id: "s1", [Line.user()])
+        #expect(SessionRegistry(root: home.root, isAlive: { _ in true }).subagents(forTranscript: transcript).isEmpty)
+    }
+
+    @Test func trackerShowsSubagentsWithTheirOwnContext() throws {
+        let home = try FakeClaudeHome()
+        try home.addSession(pid: 100, id: "s1")
+        try home.writeTranscript(id: "s1", [Line.assistant(id: "m", output: 10)])
+        try home.addSubagent(session: "s1", id: "agent-a",
+                             lines: [Line.assistant(id: "x", input: 0, output: 4, cacheRead: 100_000, cacheCreation: 0, sidechain: true)],
+                             finished: false)
+        try home.addSubagent(session: "s1", id: "agent-b",
+                             lines: [Line.assistant(id: "y", output: 6, sidechain: true)],
+                             finished: true)
+        let tracker = ClaudeTracker(registry: SessionRegistry(root: home.root, isAlive: { _ in true }), watch: false)
+        let row = try #require(tracker.rows.first)
+        #expect(row.subagents.count == 2)
+        #expect(row.runningSubagents.map(\.id) == ["agent-a"])
+        #expect(row.runningSubagents.first?.contextFraction == 0.25)
+        #expect(row.runningSubagents.first?.type == "Explore")
+        #expect(row.stats.totals.output == 10)
+        #expect(row.totalsIncludingSubagents.output == 20)
     }
 }

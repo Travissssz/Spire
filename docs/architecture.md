@@ -9,7 +9,8 @@ MyTab is a macOS menu bar app built as one Swift package. All logic lives in lib
 | `Mixer` | Pure audio maths. Volume and balance to channel gains, the realtime gain processor, saved settings, and the planner that decides which apps need a tap. | `MixerTests` |
 | `AudioCore` | Core Audio wrappers. Lists audio processes, works out which app owns each one, runs process taps and listens for audio system changes. | `AudioCoreTests` (pure parts), manual checks for real audio |
 | `ClaudeTracker` | Finds running Claude Code sessions and reads their transcripts for tokens, context use and activity. | `ClaudeTrackerTests` |
-| `MyTabApp` | Menu bar UI. No logic. | Manual |
+| `KeepAwake` | Holds an IOKit power assertion on demand, for a set time, or while Claude Code is working. | `KeepAwakeTests` |
+| `MyTabApp` | Menu bar UI. `AppModel` owns the features and links Claude Code activity to Keep Awake. No other logic. | Manual |
 | `mytab-debug` | Terminal tool for developers. `swift run mytab-debug claude` prints what the tracker sees. | Manual |
 
 ## How the mixer works
@@ -27,9 +28,18 @@ Taps need macOS 14.2 or later and the System Audio Recording permission. The pac
 - Running sessions come from `~/.claude/sessions/<pid>.json`. A session counts only while its pid is alive. The `.key` files in that folder are never read.
 - Each session's transcript is found by session ID under `~/.claude/projects/`. `TranscriptReader` reads only the bytes added since the last read.
 - `TranscriptStats` counts each assistant message ID once, because Claude Code repeats a message's usage on several lines. Subagent lines are skipped. Context in use is the latest message's input plus cache tokens, shown against a 400k window (1M for `[1m]` models or once context passes 400k).
+- Subagents have their own transcripts in `<session id>/subagents/agent-<id>.jsonl`, with a `.meta.json` file giving the agent type, description, model and whether it has finished. Running subagents are listed under their session with their own context bar. Session token totals include subagents.
+- The task timer starts at the user's latest prompt and stops at Claude's final reply (`stop_reason` of `end_turn`) or an Esc interrupt. Tool results and local slash commands like `/context` don't restart it.
 - `DirectoryWatcher` uses FSEvents to refresh when those folders change.
 
 These file formats aren't documented by Anthropic and can change in any Claude Code update. All parsing lives in `TranscriptStats` and `SessionRegistry`, and the tests use synthetic lines in the same shape, so a format change shows up as failing tests.
+
+## How Keep Awake works
+
+- `KeepAwakePolicy` decides from the mode, the time and Claude Code activity whether to hold. It's pure and fully tested.
+- `KeepAwakeController` applies that decision through `PowerAssertion`, an IOKit wrapper. System mode lets the display sleep. Display mode keeps it on.
+- In "while Claude Code works" mode, `AppModel` passes `ClaudeTracker.anyWorking` to the controller whenever sessions change, even when the menu is closed.
+- Limits. A closed laptop lid on battery still sleeps, because macOS doesn't allow apps to stop it. A session waiting on a permission prompt still counts as working, because the transcript looks the same as a running tool.
 
 ## Building
 

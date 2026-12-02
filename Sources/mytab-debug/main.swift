@@ -13,9 +13,13 @@ func printClaudeSessions() {
         print("""
         \(row.project) pid \(row.pid) \(row.title ?? "(no title)")
           model \(row.stats.model ?? "?")  activity \(row.stats.activity)  messages \(row.stats.assistantMessages)
+          task started \(row.stats.currentTaskStart.map { "\(Int(Date().timeIntervalSince($0)))s ago" } ?? "-")  last task \(row.stats.lastTaskDuration.map { "\(Int($0))s" } ?? "-")
           context \(row.stats.contextTokens) of \(row.contextWindow) (\(Int(row.contextFraction * 100))%)
           tokens in \(t.input) out \(t.output) cache read \(t.cacheRead) cache write \(t.cacheCreation)
         """)
+        for agent in row.subagents {
+            print("    subagent \(agent.type) \(agent.isFinished ? "finished" : "running")  context \(agent.stats.contextTokens) (\(Int(agent.contextFraction * 100))%)  out \(agent.stats.totals.output)")
+        }
     }
     print("\(tracker.rows.count) live sessions, read in \(String(format: "%.2f", elapsed))s")
 }
