@@ -130,9 +130,7 @@ struct FeatureContentView: View {
                 appsCard
             }
         case .claude:
-            Card(title: "Sessions", systemImage: FeatureTab.claude.systemImage, tint: Theme.claude) {
-                ClaudeSessionsView(tracker: model.tracker)
-            }
+            ClaudeCardsView(tracker: model.tracker)
         case .awake:
             Card(title: "Keep Awake", systemImage: FeatureTab.awake.systemImage, tint: Theme.awake) {
                 KeepAwakeView(controller: model.keepAwake, claudeWorking: model.tracker.anyWorking)

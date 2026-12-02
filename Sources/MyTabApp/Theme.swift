@@ -16,6 +16,10 @@ enum Theme {
     static let awake = Color(hex: 0xE8B04A)
     static let mixer = Color(hex: 0xF2F2F2)
 
+    /// Claude Code session states.
+    static let working = Color(hex: 0x4CC38A)
+    static let waiting = Color(hex: 0xE5C04A)
+
     /// Corners step down by level, so each level reads as sitting inside the last.
     enum Radius {
         static let island: CGFloat = 24

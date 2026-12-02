@@ -65,6 +65,23 @@ public final class ClaudeTracker {
         return anyWorking ? .working : .idle
     }
 
+    /// Tokens across every live session, subagents included.
+    public var liveTotals: TokenTotals {
+        rows.reduce(TokenTotals()) { $0 + $1.totalsIncludingSubagents }
+    }
+
+    /// Start of the longest-running task in progress. Nil when nothing is working.
+    public var oldestTaskStart: Date? {
+        rows.compactMap(\.stats.currentTaskStart).min()
+    }
+
+    /// How long the most recently active session's last task took.
+    public var latestTaskDuration: TimeInterval? {
+        rows.filter { $0.stats.lastTaskDuration != nil }
+            .max { ($0.stats.lastActivity ?? .distantPast) < ($1.stats.lastActivity ?? .distantPast) }?
+            .stats.lastTaskDuration
+    }
+
     private let registry: SessionRegistry
     /// Readers keyed by transcript path, for main sessions and subagents alike.
     private var readers: [URL: TranscriptReader] = [:]
