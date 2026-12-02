@@ -16,7 +16,7 @@ struct MenuContentView: View {
             FeatureContentView(model: model, tab: tab)
         }
         .padding(Theme.padding)
-        .frame(width: 420)
+        .frame(width: 560)
         .background(Theme.island)
         .environment(\.colorScheme, .dark)
     }

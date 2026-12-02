@@ -24,12 +24,54 @@ func address(_ selector: AudioObjectPropertySelector,
 }
 
 /// Reads a fixed-size property value.
-func readProperty<T: BitwiseCopyable>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector, as initial: T) throws -> T {
-    var addr = address(selector)
+func readProperty<T: BitwiseCopyable>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector,
+                                      scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal,
+                                      as initial: T) throws -> T {
+    var addr = address(selector, scope: scope)
     var value = initial
     var size = UInt32(MemoryLayout<T>.size)
     try check(AudioObjectGetPropertyData(object, &addr, 0, nil, &size, &value), "Read property \(selector)")
     return value
+}
+
+/// Writes a fixed-size property value.
+func writeProperty<T: BitwiseCopyable>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector,
+                                       scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal,
+                                       _ value: T) throws {
+    var addr = address(selector, scope: scope)
+    var value = value
+    try check(AudioObjectSetPropertyData(object, &addr, 0, nil, UInt32(MemoryLayout<T>.size), &value),
+              "Write property \(selector)")
+}
+
+/// True when the object has the property and it can be changed.
+func isSettable(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector,
+                scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> Bool {
+    var addr = address(selector, scope: scope)
+    guard AudioObjectHasProperty(object, &addr) else { return false }
+    var settable: DarwinBoolean = false
+    return AudioObjectIsPropertySettable(object, &addr, &settable) == noErr && settable.boolValue
+}
+
+/// Calls back on the main queue while it's alive. The listener is removed when
+/// this object is released.
+final class PropertyListener {
+    private let object: AudioObjectID
+    private var addr: AudioObjectPropertyAddress
+    private let block: AudioObjectPropertyListenerBlock
+
+    init?(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector,
+          scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal,
+          handler: @escaping @MainActor () -> Void) {
+        self.object = object
+        addr = address(selector, scope: scope)
+        block = { _, _ in MainActor.assumeIsolated { handler() } }
+        guard AudioObjectAddPropertyListenerBlock(object, &addr, .main, block) == noErr else { return nil }
+    }
+
+    deinit {
+        AudioObjectRemovePropertyListenerBlock(object, &addr, .main, block)
+    }
 }
 
 /// Reads an array property, such as a list of object IDs.

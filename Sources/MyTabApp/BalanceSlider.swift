@@ -6,7 +6,7 @@ import SwiftUI
 struct BalanceSlider: View {
     @Binding var value: Float
 
-    private let knob: CGFloat = 16
+    private let knob: CGFloat = 12
     private let track: CGFloat = 4
 
     var body: some View {
@@ -16,18 +16,17 @@ struct BalanceSlider: View {
             let knobX = knob / 2 + usable * CGFloat((value + 1) / 2)
 
             ZStack(alignment: .leading) {
-                Capsule().fill(.quaternary).frame(height: track)
+                Capsule().fill(Theme.raised).frame(height: track)
                 Rectangle()
-                    .fill(.secondary)
-                    .frame(width: 1, height: 10)
+                    .fill(Theme.secondaryText)
+                    .frame(width: 1, height: 8)
                     .position(x: centreX, y: geo.size.height / 2)
                 Capsule()
-                    .fill(Color.accentColor)
+                    .fill(Theme.mixer)
                     .frame(width: abs(knobX - centreX), height: track)
                     .position(x: (knobX + centreX) / 2, y: geo.size.height / 2)
                 Circle()
-                    .fill(.white)
-                    .shadow(radius: 1)
+                    .fill(Theme.text)
                     .frame(width: knob, height: knob)
                     .position(x: knobX, y: geo.size.height / 2)
             }

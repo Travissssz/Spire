@@ -125,14 +125,9 @@ struct FeatureContentView: View {
     @ViewBuilder private var card: some View {
         switch tab {
         case .mixer:
-            Card(title: "Apps", systemImage: FeatureTab.mixer.systemImage, tint: Theme.mixer) {
-                Button("Restore all") { model.mixer.stopAll() }
-                    .buttonStyle(.plain)
-                    .font(Theme.caption)
-                    .foregroundStyle(Theme.secondaryText)
-                    .help("Stop adjusting every app until you move a slider again")
-            } content: {
-                MixerView(mixer: model.mixer)
+            VStack(spacing: 10) {
+                OutputCard(volume: model.systemVolume)
+                appsCard
             }
         case .claude:
             Card(title: "Sessions", systemImage: FeatureTab.claude.systemImage, tint: Theme.claude) {
@@ -142,6 +137,18 @@ struct FeatureContentView: View {
             Card(title: "Keep Awake", systemImage: FeatureTab.awake.systemImage, tint: Theme.awake) {
                 KeepAwakeView(controller: model.keepAwake, claudeWorking: model.tracker.anyWorking)
             }
+        }
+    }
+
+    private var appsCard: some View {
+        Card(title: "Apps", systemImage: "square.grid.2x2.fill", tint: Theme.mixer) {
+            Button("Restore all") { model.mixer.stopAll() }
+                .buttonStyle(.plain)
+                .font(Theme.caption)
+                .foregroundStyle(Theme.secondaryText)
+                .help("Stop adjusting every app until you move a slider again")
+        } content: {
+            MixerView(mixer: model.mixer)
         }
     }
 }

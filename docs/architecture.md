@@ -22,6 +22,8 @@ MyTab is a macOS menu bar and notch app built as one Swift package. All logic li
 4. `ProcessTapSession` creates a process tap that mutes the app's normal output, adds it to a private aggregate device along with the current output device, and copies the audio across in an IO callback with the user's gains.
 5. `AudioSystemObserver` triggers a rescan when apps start or quit, when an app plays or pauses, or when the output device changes. A device change rebuilds every tap.
 
+`SystemVolume` reads and sets the default output device's main volume and mute, the same values the volume keys change. It listens for changes to both, and for a new default device. Some outputs, such as certain HDMI displays, have no adjustable volume, and the Output card says so.
+
 Taps need macOS 14.2 or later and the System Audio Recording permission. The package targets macOS 15.
 
 ## How the Claude Code tracker works

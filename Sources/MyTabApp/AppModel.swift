@@ -10,6 +10,7 @@ import Observation
 @Observable
 final class AppModel {
     let mixer = AppMixer()
+    let systemVolume = SystemVolume()
     let tracker = ClaudeTracker()
     let keepAwake = KeepAwakeController()
 
