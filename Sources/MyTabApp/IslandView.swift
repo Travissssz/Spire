@@ -60,12 +60,21 @@ struct IslandView: View {
 
             Spacer(minLength: 0)
 
-            if isOpen {
-                SettingsMenu(model: model)
-                    .padding(.trailing, Theme.padding)
-                    .frame(width: controller.rightOfNotch, alignment: .trailing)
-                    .transition(.opacity)
+            ZStack(alignment: .trailing) {
+                if isOpen {
+                    SettingsMenu(model: model)
+                        .padding(.trailing, Theme.padding)
+                        .transition(.opacity)
+                } else if model.keepAwake.isHolding {
+                    Image(systemName: FeatureTab.awake.systemImage)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.awake)
+                        .frame(width: controller.rightOfNotch)
+                        .help("Keeping your Mac awake")
+                        .transition(.opacity)
+                }
             }
+            .frame(width: controller.rightOfNotch, alignment: .trailing)
         }
         .frame(height: controller.notchHeight)
     }

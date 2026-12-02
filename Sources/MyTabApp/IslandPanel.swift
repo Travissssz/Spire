@@ -55,8 +55,10 @@ final class IslandController {
     /// The window's frame. The view uses it to place the shape, which isn't
     /// always centred now that the closed island extends to the left.
     private(set) var panelFrame: CGRect = .zero
-    /// Room beside the notch when closed. The left side holds the Claude status icon.
-    let sides = NotchGeometry.Sides(left: 32)
+    /// Room beside the notch when closed. The left side always holds the Claude
+    /// status icon. The right side opens up for the cup while Keep Awake holds.
+    private(set) var sides = NotchGeometry.Sides(left: sideWidth)
+    private static let sideWidth: CGFloat = 32
 
     var phase: IslandState.Phase { state.phase }
 
@@ -71,7 +73,7 @@ final class IslandController {
     /// Width of the shape to the left of the notch, where the status icon sits.
     var leftOfNotch: CGFloat { max((geometry?.notch.minX ?? 0) - shapeFrame.minX, 0) }
 
-    /// Width of the shape to the right of the notch, where the settings menu sits when open.
+    /// Width of the shape to the right of the notch. Holds the cup when closed and settings when open.
     var rightOfNotch: CGFloat { max(shapeFrame.maxX - (geometry?.notch.maxX ?? 0), 0) }
 
     var notchHeight: CGFloat { geometry?.notch.height ?? 0 }
@@ -112,6 +114,20 @@ final class IslandController {
             MainActor.assumeIsolated { self?.placeOnNotchScreen() }
         }
         placeOnNotchScreen()
+        followKeepAwake(model)
+    }
+
+    /// Widens the right side while the Mac is kept awake, and narrows it after.
+    /// Observation tracking fires once per change, so it re-registers each time.
+    private func followKeepAwake(_ model: AppModel) {
+        let holding = withObservationTracking {
+            model.keepAwake.isHolding
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.followKeepAwake(model) }
+        }
+        let wanted = NotchGeometry.Sides(left: Self.sideWidth, right: holding ? Self.sideWidth : 0)
+        guard wanted != sides else { return }
+        changePhase(to: phase) { sides = wanted }
     }
 
     /// The controller alone sets the window frame. By default a hosting view

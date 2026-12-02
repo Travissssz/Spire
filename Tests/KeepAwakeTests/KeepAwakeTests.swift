@@ -36,6 +36,18 @@ struct KeepAwakePolicyTests {
         #expect(KeepAwakePolicy.expired(.until(end), now: end))
     }
 
+    @Test func remainingCountsDownAndStopsAtZero() {
+        let end = now.addingTimeInterval(90)
+        #expect(KeepAwakePolicy.remaining(.until(end), now: now) == 90)
+        #expect(KeepAwakePolicy.remaining(.until(end), now: end.addingTimeInterval(5)) == 0)
+    }
+
+    @Test func remainingIsNilWithoutATimer() {
+        #expect(KeepAwakePolicy.remaining(.off, now: now) == nil)
+        #expect(KeepAwakePolicy.remaining(.indefinitely, now: now) == nil)
+        #expect(KeepAwakePolicy.remaining(.whileClaudeWorks, now: now) == nil)
+    }
+
     @Test func claudeModeFollowsClaude() {
         #expect(KeepAwakePolicy.shouldHold(.whileClaudeWorks, now: now, claudeWorking: true))
         #expect(!KeepAwakePolicy.shouldHold(.whileClaudeWorks, now: now, claudeWorking: false))

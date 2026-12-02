@@ -8,6 +8,8 @@ enum Theme {
     static let card = Color(hex: 0x161616)
     /// Bar tracks, selected tabs and other controls inside a card.
     static let raised = Color(hex: 0x2A2A2A)
+    /// A raised control under the pointer.
+    static let raisedHover = Color(hex: 0x363636)
     static let text = Color(hex: 0xF2F2F2)
     static let secondaryText = Color(hex: 0x8E8E93)
 

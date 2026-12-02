@@ -27,4 +27,10 @@ public enum KeepAwakePolicy {
         if case .until(let end) = mode { return now >= end }
         return false
     }
+
+    /// Time left in a timed mode, never below zero. Nil for the other modes.
+    public static func remaining(_ mode: KeepAwakeMode, now: Date) -> TimeInterval? {
+        if case .until(let end) = mode { return max(end.timeIntervalSince(now), 0) }
+        return nil
+    }
 }
