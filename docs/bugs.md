@@ -10,3 +10,27 @@ anyone can check that the bug stays fixed.
 - **Root cause** The mixer listened for apps starting and quitting and for output device changes, but not for each process's play state (`kAudioProcessPropertyIsRunningOutput`). The refresh button was the only way to pick up a pause, and it gave no visible feedback.
 - **Fix** `AudioSystemObserver.watchPlayback(of:)` adds a play-state listener to every audio process and removes listeners for processes that have gone. The refresh button was removed because the list now updates itself.
 - **Tests** `Tests/AudioCoreTests/WatchSetTests.swift` covers which listeners get added and removed. The Core Audio listener itself needs a real device, so it's checked by hand. Pause a video and the row shows "paused".
+
+## 2. App crashed when the notch island changed size
+
+- **Found** 2026-12-02, on the first hands-on try of the notch island (Phase 5, Step 1).
+- **Symptom** MyTab quit soon after launch or when the island was hovered or clicked.
+- **Root cause** Crash reports showed an uncaught AppKit exception raised from `NSHostingView.updateAnimatedWindowSize` during a window layout pass. By default a hosting view resizes its window to fit the SwiftUI content. The island controller also sets the window frame while the shape animates, and the hosting view's resize landed in the middle of layout, which AppKit refuses.
+- **Fix** `IslandController.makeHostingView` sets `sizingOptions` to empty, so only the controller sizes the island window.
+- **Tests** `Tests/MyTabAppTests/IslandPanelTests.swift` checks that the island's hosting view never sizes its window. The crash itself needs a real screen, so it's also checked by hand. Hover and click the island several times and the app stays running.
+
+## 3. Opening the island took two clicks
+
+- **Found** 2026-12-02, during the hands-on test of the notch island.
+- **Symptom** Hover worked, but the closed island usually needed a second click to open.
+- **Root cause** The island window is a non-activating panel that isn't key while closed. AppKit spends the first click on an inactive window making it key, unless the view accepts first mouse. `NSHostingView` doesn't by default, so SwiftUI's tap gesture only saw the second click.
+- **Fix** `FirstClickHostingView` overrides `acceptsFirstMouse` to return true, and `IslandController.makeHostingView` uses it.
+- **Tests** `Tests/MyTabAppTests/IslandPanelTests.swift` checks the island's hosting view accepts the first click. Also checked by hand. One click on the closed island opens it.
+
+## 4. A quick hover and click didn't open the island
+
+- **Found** 2026-12-02, right after the fix for bug 3.
+- **Symptom** Moving onto the island and clicking straight away often did nothing. Waiting a moment before clicking worked.
+- **Root cause** Hovering starts a short grow animation that resizes the island. SwiftUI's tap gesture needs mouse-down and mouse-up on a view that holds still, so a click during the animation was cancelled.
+- **Fix** `IslandPanel.sendEvent` passes every left mouse-down to `onMouseDown`. `IslandController` opens the closed island right there and swallows the click. The SwiftUI tap gesture was removed. Clicks on the open island still go to its content.
+- **Tests** `Tests/MyTabAppTests/IslandPanelTests.swift` checks a mouse-down reaches the panel's handler. Also checked by hand. Hover and click at once and the island opens.

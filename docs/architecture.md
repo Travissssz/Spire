@@ -1,6 +1,6 @@
 # Architecture
 
-MyTab is a macOS menu bar app built as one Swift package. All logic lives in library modules so it can be tested with `swift test`. The app target only wires modules to SwiftUI views.
+MyTab is a macOS menu bar and notch app built as one Swift package. All logic lives in library modules so it can be tested with `swift test`. The app target only wires modules to SwiftUI views.
 
 ## Modules
 
@@ -10,7 +10,8 @@ MyTab is a macOS menu bar app built as one Swift package. All logic lives in lib
 | `AudioCore` | Core Audio wrappers. Lists audio processes, works out which app owns each one, runs process taps and listens for audio system changes. | `AudioCoreTests` (pure parts), manual checks for real audio |
 | `ClaudeTracker` | Finds running Claude Code sessions and reads their transcripts for tokens, context use and activity. | `ClaudeTrackerTests` |
 | `KeepAwake` | Holds an IOKit power assertion on demand, for a set time, or while Claude Code is working. | `KeepAwakeTests` |
-| `MyTabApp` | Menu bar UI. `AppModel` owns the features and links Claude Code activity to Keep Awake. No other logic. | Manual |
+| `Island` | Geometry and open or closed state for the notch island. Pure, no AppKit. | `IslandTests` |
+| `MyTabApp` | Menu bar and notch UI. `AppModel` owns the features and links Claude Code activity to Keep Awake. `IslandController` connects the island state to a real window. No other logic. | `MyTabAppTests` (window setup), manual |
 | `mytab-debug` | Terminal tool for developers. `swift run mytab-debug claude` prints what the tracker sees. | Manual |
 
 ## How the mixer works
@@ -40,6 +41,14 @@ These file formats aren't documented by Anthropic and can change in any Claude C
 - `KeepAwakeController` applies that decision through `PowerAssertion`, an IOKit wrapper. System mode lets the display sleep. Display mode keeps it on.
 - In "while Claude Code works" mode, `AppModel` passes `ClaudeTracker.anyWorking` to the controller whenever sessions change, even when the menu is closed.
 - Limits. A closed laptop lid on battery still sleeps, because macOS doesn't allow apps to stop it. A session waiting on a permission prompt still counts as working, because the transcript looks the same as a running tool.
+
+## How the notch island works
+
+- `NotchGeometry` finds the notch from the screen's `auxiliaryTopLeftArea` and `auxiliaryTopRightArea` and works out the island's frame when closed, hovered and open. The closed island can extend a set width on either side of the notch for live content.
+- `IslandState` decides the phase. Hover grows it slightly, a click opens it, and a click outside or Escape closes it.
+- `IslandPanel` is a borderless, non-activating panel above the menu bar that shows on every space. It opens on mouse-down, so a click during the hover animation still counts.
+- `IslandController` grows the window before an animation and shrinks it to fit afterwards, so empty space never blocks menu bar clicks. Its SwiftUI host never sizes the window itself, which used to crash the app.
+- Only the screen with a notch gets the island. On other screens the menu bar icon is the way in.
 
 ## Building
 

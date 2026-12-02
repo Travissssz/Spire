@@ -51,6 +51,20 @@ public final class ClaudeTracker {
     /// True while any session's main conversation is mid-task.
     public var anyWorking: Bool { rows.contains { $0.stats.currentTaskStart != nil } }
 
+    /// A one-word summary for the closed island.
+    public enum Status: Equatable, Sendable {
+        /// No Claude Code session is running.
+        case none
+        /// Sessions are open but none is mid-task.
+        case idle
+        case working
+    }
+
+    public var status: Status {
+        if rows.isEmpty { return .none }
+        return anyWorking ? .working : .idle
+    }
+
     private let registry: SessionRegistry
     /// Readers keyed by transcript path, for main sessions and subagents alike.
     private var readers: [URL: TranscriptReader] = [:]

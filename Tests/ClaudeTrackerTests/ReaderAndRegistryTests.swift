@@ -157,6 +157,23 @@ struct ClaudeTrackerTests {
         #expect(notified == 1)
     }
 
+    /// The closed island's icon depends on this.
+    @Test func statusGoesFromNoneToWorkingToIdle() throws {
+        let home = try FakeClaudeHome()
+        let registry = SessionRegistry(root: home.root, isAlive: { _ in true })
+        let tracker = ClaudeTracker(registry: registry, watch: false)
+        #expect(tracker.status == .none)
+
+        try home.addSession(pid: 100, id: "s1")
+        let url = try home.writeTranscript(id: "s1", [Line.user()])
+        tracker.refresh()
+        #expect(tracker.status == .working)
+
+        try home.append(Line.assistant(id: "a", stop: "end_turn") + Data("\n".utf8), to: url)
+        tracker.refresh()
+        #expect(tracker.status == .idle)
+    }
+
     @Test func sessionWithoutTranscriptStillShows() throws {
         let home = try FakeClaudeHome()
         try home.addSession(pid: 100, id: "fresh")
