@@ -47,7 +47,7 @@ These file formats aren't documented by Anthropic and can change in any Claude C
 - `NotchGeometry` finds the notch from the screen's `auxiliaryTopLeftArea` and `auxiliaryTopRightArea` and works out the island's frame when closed, hovered and open. The closed island can extend a set width on either side of the notch for live content.
 - `IslandState` decides the phase. Hover grows it slightly, a click opens it, and a click outside or Escape closes it.
 - `IslandPanel` is a borderless, non-activating panel above the menu bar that shows on every space. It opens on mouse-down, so a click during the hover animation still counts.
-- `IslandController` grows the window before an animation and shrinks it to fit afterwards, so empty space never blocks menu bar clicks. Its SwiftUI host never sizes the window itself, which used to crash the app.
+- `IslandController` grows the window before an animation and shrinks it to fit afterwards, so empty space never blocks menu bar clicks while closed. While open the window stays at the largest open size, so tab switches only animate the shape. A click in the empty part of the open window counts as a click outside. Its SwiftUI host never sizes the window itself, which used to crash the app.
 - Only the screen with a notch gets the island. On other screens the menu bar icon is the way in.
 
 ## Building

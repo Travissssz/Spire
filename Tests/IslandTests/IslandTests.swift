@@ -89,6 +89,20 @@ struct NotchGeometryTests {
         #expect(frame.width == screen.width)
     }
 
+    // Bug 5. The window must not change size while the open island changes height.
+    @Test func openWindowSizeIgnoresContentHeight() {
+        let window = geometry.windowFrame(for: .expanded, sides: .none)
+        #expect(window == geometry.maxExpandedFrame)
+        #expect(window.contains(geometry.expandedFrame(contentHeight: 120)))
+        #expect(window.contains(geometry.expandedFrame(contentHeight: 600)))
+    }
+
+    @Test func closedWindowFitsTheShape() {
+        let sides = NotchGeometry.Sides(left: 32)
+        #expect(geometry.windowFrame(for: .collapsed, sides: sides) == geometry.collapsedFrame(sides: sides))
+        #expect(geometry.windowFrame(for: .hovering, sides: sides) == geometry.hoverFrame(sides: sides))
+    }
+
     @Test func frameForPhase() {
         #expect(geometry.frame(for: .collapsed, sides: .none, contentHeight: 300) == geometry.notch)
         #expect(geometry.frame(for: .hovering, sides: .none, contentHeight: 300) == geometry.hoverFrame())

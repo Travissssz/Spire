@@ -34,3 +34,11 @@ anyone can check that the bug stays fixed.
 - **Root cause** Hovering starts a short grow animation that resizes the island. SwiftUI's tap gesture needs mouse-down and mouse-up on a view that holds still, so a click during the animation was cancelled.
 - **Fix** `IslandPanel.sendEvent` passes every left mouse-down to `onMouseDown`. `IslandController` opens the closed island right there and swallows the click. The SwiftUI tap gesture was removed. Clicks on the open island still go to its content.
 - **Tests** `Tests/MyTabAppTests/IslandPanelTests.swift` checks a mouse-down reaches the panel's handler. Also checked by hand. Hover and click at once and the island opens.
+
+## 5. The island jumped when switching tabs
+
+- **Found** 2026-12-02, from a screen recording of the Step 2 test.
+- **Symptom** Switching tabs to a taller one made the whole island, tab row included, jump up and partly off the top of the screen before sliding back down. Opening the island flashed in a similar way.
+- **Root cause** Each height change resized the window and started the height animation in the same moment. SwiftUI picked up the window's new size inside the animation, so the size change itself was animated and the content was pushed upward. The old and new tab content also stacked for a moment during the switch, which made the measured height jump.
+- **Fix** While open, the window stays at the largest size the island can reach (`NotchGeometry.windowFrame`), so a tab switch only animates the shape. A click in the empty part of that window counts as a click outside. After any window resize the controller runs a layout pass at once, so SwiftUI takes in the new size before an animation starts. Tab content now cross-fades in place in a `ZStack`.
+- **Tests** `Tests/IslandTests/IslandTests.swift` checks that the open window's size doesn't depend on content height, and that the closed window still fits the shape. The animation itself is checked by hand from a screen recording.

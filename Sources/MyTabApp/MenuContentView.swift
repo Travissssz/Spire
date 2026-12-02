@@ -1,46 +1,23 @@
 import SwiftUI
 
-/// Top level of the menu. One section per feature, picked with a segmented control.
+/// The menu bar dropdown. The only way in on screens without a notch, so it
+/// shows the same tabs and cards as the island.
 struct MenuContentView: View {
-    enum Section: String, CaseIterable, Identifiable {
-        case mixer = "Mixer"
-        case claude = "Claude Code"
-        case keepAwake = "Keep Awake"
-        var id: String { rawValue }
-    }
-
     let model: AppModel
-    @AppStorage("menuSection") private var section = Section.mixer
+    @AppStorage("selectedTab") private var tab = FeatureTab.mixer
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker("Section", selection: $section) {
-                ForEach(Section.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-
-            switch section {
-            case .mixer: MixerView(mixer: model.mixer)
-            case .claude: ClaudeSessionsView(tracker: model.tracker)
-            case .keepAwake: KeepAwakeView(controller: model.keepAwake, claudeWorking: model.tracker.anyWorking)
-            }
-
-            Divider()
             HStack {
-                if section == .mixer {
-                    Button("Restore all") { model.mixer.stopAll() }
-                        .help("Stop adjusting every app until you move a slider again")
-                }
+                TabStrip(selection: $tab)
                 Spacer()
-                Button("Quit MyTab") {
-                    model.mixer.stopAll()
-                    model.keepAwake.setMode(.off)
-                    NSApplication.shared.terminate(nil)
-                }
+                SettingsMenu(model: model)
             }
+            FeatureContentView(model: model, tab: tab)
         }
-        .padding()
-        .frame(width: 340)
+        .padding(Theme.padding)
+        .frame(width: 420)
+        .background(Theme.island)
+        .environment(\.colorScheme, .dark)
     }
 }

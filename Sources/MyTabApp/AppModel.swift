@@ -1,3 +1,4 @@
+import AppKit
 import AudioCore
 import ClaudeTracker
 import KeepAwake
@@ -18,5 +19,12 @@ final class AppModel {
             keepAwake.setClaudeWorking(tracker.anyWorking)
         }
         keepAwake.setClaudeWorking(tracker.anyWorking)
+    }
+
+    /// Puts every app's audio back to normal and lets the Mac sleep before quitting.
+    func quit() {
+        mixer.stopAll()
+        keepAwake.setMode(.off)
+        NSApplication.shared.terminate(nil)
     }
 }

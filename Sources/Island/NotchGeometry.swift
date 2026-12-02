@@ -76,6 +76,16 @@ public struct NotchGeometry: Equatable, Sendable {
         return topCentred(width: width, height: height)
     }
 
+    /// The tallest the open island can be.
+    public var maxExpandedFrame: CGRect { expandedFrame(contentHeight: .greatestFiniteMagnitude) }
+
+    /// The window that holds the island. While open it stays at the largest
+    /// open size, so switching tabs only animates the shape inside it.
+    /// Resizing the window during that animation made the island jump (bug 5).
+    public func windowFrame(for phase: IslandState.Phase, sides: Sides) -> CGRect {
+        phase == .expanded ? maxExpandedFrame : frame(for: phase, sides: sides, contentHeight: 0)
+    }
+
     /// The frame for a state.
     public func frame(for phase: IslandState.Phase, sides: Sides, contentHeight: CGFloat) -> CGRect {
         switch phase {

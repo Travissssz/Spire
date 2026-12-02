@@ -6,28 +6,22 @@ import SwiftUI
 struct IslandView: View {
     let controller: IslandController
     let model: AppModel
+    @AppStorage("selectedTab") private var tab = FeatureTab.mixer
 
     private var isOpen: Bool { controller.phase == .expanded }
     private var shape: UnevenRoundedRectangle {
-        let radius: CGFloat = isOpen ? 24 : 10
+        let radius: CGFloat = isOpen ? Theme.Radius.island : 10
         return UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius)
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            // The strip level with the notch. Tabs move up here in the next step.
-            HStack(spacing: 0) {
-                ClaudeStatusIcon(status: model.tracker.status)
-                    .frame(width: controller.leftOfNotch)
-                    .opacity(isOpen ? 0 : 1)
-                Spacer(minLength: 0)
-            }
-            .frame(height: controller.notchHeight)
-
+            notchRow
             if isOpen {
                 ScrollView {
-                    MenuContentView(model: model)
-                        .frame(maxWidth: .infinity)
+                    FeatureContentView(model: model, tab: tab)
+                        .padding([.horizontal, .bottom], Theme.padding)
+                        .padding(.top, 6)
                         .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
                             controller.setContentHeight(height)
                         }
@@ -37,7 +31,7 @@ struct IslandView: View {
             }
         }
         .frame(width: controller.shapeFrame.width, height: controller.shapeFrame.height, alignment: .top)
-        .background(.black, in: shape)
+        .background(Theme.island, in: shape)
         .clipShape(shape)
         .contentShape(shape)
         .onHover { inside in controller.send(inside ? .pointerEntered : .pointerExited) }
@@ -45,6 +39,35 @@ struct IslandView: View {
         .offset(x: controller.shapeOffsetX)
         // The window can be larger than the shape while it animates.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// The row level with the notch. Closed, it holds the Claude status icon on
+    /// the left. Open, the tabs sit left of the notch and settings on the right.
+    private var notchRow: some View {
+        HStack(spacing: 0) {
+            ZStack(alignment: .leading) {
+                if isOpen {
+                    TabStrip(selection: $tab)
+                        .padding(.leading, Theme.padding)
+                        .transition(.opacity)
+                } else {
+                    ClaudeStatusIcon(status: model.tracker.status)
+                        .frame(width: controller.leftOfNotch)
+                        .transition(.opacity)
+                }
+            }
+            .frame(width: controller.leftOfNotch, alignment: .leading)
+
+            Spacer(minLength: 0)
+
+            if isOpen {
+                SettingsMenu(model: model)
+                    .padding(.trailing, Theme.padding)
+                    .frame(width: controller.rightOfNotch, alignment: .trailing)
+                    .transition(.opacity)
+            }
+        }
+        .frame(height: controller.notchHeight)
     }
 }
 
@@ -54,9 +77,6 @@ struct IslandView: View {
 struct ClaudeStatusIcon: View {
     let status: ClaudeTracker.Status
 
-    /// #D97757
-    private static let claudeOrange = Color(red: 0xD9 / 255, green: 0x77 / 255, blue: 0x57 / 255)
-
     var body: some View {
         Group {
             switch status {
@@ -65,7 +85,7 @@ struct ClaudeStatusIcon: View {
                     .foregroundStyle(.gray)
             case .idle, .working:
                 Image(systemName: "sparkle")
-                    .foregroundStyle(Self.claudeOrange)
+                    .foregroundStyle(Theme.claude)
                     .symbolEffect(.pulse, isActive: status == .working)
             }
         }

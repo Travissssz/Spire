@@ -23,14 +23,14 @@ final class IslandPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
-    /// Called on every left mouse-down. Return true to swallow the click.
-    var onMouseDown: (() -> Bool)?
+    /// Called on every left or right mouse-down. Return true to swallow the click.
+    var onMouseDown: ((NSEvent) -> Bool)?
 
     /// Opening on mouse-down instead of a SwiftUI tap means a quick hover and
     /// click still works while the hover animation is resizing the island,
     /// which used to cancel the tap (bug 4 in docs/bugs.md).
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .leftMouseDown, onMouseDown?() == true { return }
+        if event.type == .leftMouseDown || event.type == .rightMouseDown, onMouseDown?(event) == true { return }
         super.sendEvent(event)
     }
 }
@@ -71,6 +71,9 @@ final class IslandController {
     /// Width of the shape to the left of the notch, where the status icon sits.
     var leftOfNotch: CGFloat { max((geometry?.notch.minX ?? 0) - shapeFrame.minX, 0) }
 
+    /// Width of the shape to the right of the notch, where the settings menu sits when open.
+    var rightOfNotch: CGFloat { max(shapeFrame.maxX - (geometry?.notch.maxX ?? 0), 0) }
+
     var notchHeight: CGFloat { geometry?.notch.height ?? 0 }
 
     @ObservationIgnored private let panel = IslandPanel()
@@ -80,15 +83,28 @@ final class IslandController {
     /// Bumped on every resize, so a delayed shrink from an older change is skipped.
     @ObservationIgnored private var resizeGeneration = 0
 
+    /// Opening and closing.
     private static let animation = Animation.spring(duration: 0.35, bounce: 0.15)
+    /// Height changes while open, such as switching tabs. No bounce, so it flows.
+    private static let heightAnimation = Animation.smooth(duration: 0.3)
 
     init(model: AppModel) {
         panel.contentView = Self.makeHostingView(IslandView(controller: self, model: model))
-        // A click on the closed island opens it. Clicks on the open island go to its content.
-        panel.onMouseDown = { [weak self] in
-            guard let self, phase != .expanded else { return false }
-            send(.clicked)
-            return true
+        panel.onMouseDown = { [weak self] event in
+            guard let self else { return false }
+            if phase != .expanded {
+                // A left click on the closed island opens it.
+                guard event.type == .leftMouseDown else { return false }
+                send(.clicked)
+                return true
+            }
+            // While open the window is larger than the shape. A click in the
+            // empty part counts as a click outside.
+            if !shapeFrame.contains(NSEvent.mouseLocation) {
+                send(.clickedOutside)
+                return true
+            }
+            return false
         }
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -113,7 +129,7 @@ final class IslandController {
             state = next  // Keeps pointerInside up to date.
             return
         }
-        animate(to: frame(for: next.phase, contentHeight: contentHeight)) { state = next }
+        changePhase(to: next.phase) { state = next }
         if phase == .expanded {
             panel.makeKey()
             startMonitoring()
@@ -122,49 +138,52 @@ final class IslandController {
         }
     }
 
-    /// Called by the view while it lays out, so the window change waits for
-    /// the next turn of the run loop instead of happening mid-layout.
+    /// Called by the view while it lays out, so the change waits for the next
+    /// turn of the run loop instead of happening mid-layout. The window is
+    /// already at its largest open size, so only the shape animates.
     func setContentHeight(_ height: CGFloat) {
         Task { @MainActor [weak self] in
             guard let self, abs(height - contentHeight) > 0.5 else { return }
             if phase == .expanded {
-                animate(to: frame(for: phase, contentHeight: height)) { contentHeight = height }
+                withAnimation(Self.heightAnimation) { contentHeight = height }
             } else {
                 contentHeight = height
             }
         }
     }
 
-    private func frame(for phase: IslandState.Phase, contentHeight: CGFloat) -> CGRect? {
-        geometry?.frame(for: phase, sides: sides, contentHeight: contentHeight)
-    }
-
     /// Grows the window first, without animation, so the shape has room.
     /// Then animates the shape. Once the animation ends the window shrinks to
     /// fit, so empty space stops catching clicks meant for the menu bar.
-    private func animate(to target: CGRect?, _ change: () -> Void) {
-        guard let target else {
+    private func changePhase(to newPhase: IslandState.Phase, _ change: () -> Void) {
+        guard let window = geometry?.windowFrame(for: newPhase, sides: sides) else {
             change()
             return
         }
-        setPanelFrame(panelFrame.union(target))
+        if !panelFrame.contains(window) { setPanelFrame(panelFrame.union(window)) }
         withAnimation(Self.animation, change)
+        // Cancels any shrink still pending from an earlier change, such as
+        // closing and reopening within the animation time.
         resizeGeneration += 1
+        guard window != panelFrame else { return }
         let generation = resizeGeneration
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(400))
             guard let self, generation == resizeGeneration else { return }
-            setPanelFrame(target)
+            setPanelFrame(window)
         }
     }
 
     /// Moves the window and the view's copy of its frame together, never animated,
     /// so the shape stays still on screen while the window around it changes.
+    /// The layout pass straight after makes SwiftUI take in the new size before
+    /// any animation starts, so the size change itself is never animated (bug 5).
     private func setPanelFrame(_ frame: CGRect) {
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) { panelFrame = frame }
         panel.setFrame(frame, display: true)
+        panel.contentView?.layoutSubtreeIfNeeded()
     }
 
     /// Finds the screen with a notch and moves the island there. Hides it when
@@ -175,7 +194,7 @@ final class IslandController {
                           leftArea: screen.auxiliaryTopLeftArea,
                           rightArea: screen.auxiliaryTopRightArea)
         }.first
-        guard let target = frame(for: phase, contentHeight: contentHeight) else {
+        guard let target = geometry?.windowFrame(for: phase, sides: sides) else {
             if phase == .expanded { send(.clickedOutside) }
             panel.orderOut(nil)
             return

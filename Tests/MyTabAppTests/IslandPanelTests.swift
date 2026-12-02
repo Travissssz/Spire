@@ -25,7 +25,7 @@ struct IslandPanelTests {
     @Test func mouseDownReachesThePanelHandler() throws {
         let panel = IslandPanel()
         var downs = 0
-        panel.onMouseDown = {
+        panel.onMouseDown = { _ in
             downs += 1
             return true
         }
