@@ -42,3 +42,27 @@ anyone can check that the bug stays fixed.
 - **Root cause** Each height change resized the window and started the height animation in the same moment. SwiftUI picked up the window's new size inside the animation, so the size change itself was animated and the content was pushed upward. The old and new tab content also stacked for a moment during the switch, which made the measured height jump.
 - **Fix** While open, the window stays at the largest size the island can reach (`NotchGeometry.windowFrame`), so a tab switch only animates the shape. A click in the empty part of that window counts as a click outside. After any window resize the controller runs a layout pass at once, so SwiftUI takes in the new size before an animation starts. Tab content now cross-fades in place in a `ZStack`.
 - **Tests** `Tests/IslandTests/IslandTests.swift` checks that the open window's size doesn't depend on content height, and that the closed window still fits the shape. The animation itself is checked by hand from a screen recording.
+
+## 6. A quick click on a tab didn't select it
+
+- **Found** 2026-12-03, right after adding drag-to-reorder for the tabs.
+- **Symptom** Clicking a tab did nothing and the island stayed on Keep Awake.
+- **Root cause** The reorder used SwiftUI's long-press gesture followed by a drag, given priority over the tab's tap. The long press reports "pressed" as soon as the button goes down, so the tab lifted at once. As the priority gesture it also blocked the tap, and a release before the hold time never ended the sequence, so nothing selected the tab.
+- **Fix** Each tab now has one drag gesture. `PressToDrag` in the `Island` module decides what a press was. Released before 0.25 seconds and without moving more than 6 points, it's a tap and selects the tab. Held longer, or moved further, it's a drag. A short timer lifts the tab when it's held still.
+- **Tests** `Tests/IslandTests/PressToDragTests.swift` covers a quick click, a hold, a hold then move, an early move, and a timer that fires after release. Also checked by hand. A quick click selects the tab.
+
+## 7. The Claude star appeared late after a new prompt
+
+- **Found** 2026-12-03, after the star became the only sign of a working session.
+- **Symptom** The star showed up a noticeable moment after Claude started working.
+- **Root cause** Measured by logging when each transcript line lands. Claude Code writes prompt and tool lines within about 0.1 seconds, so the delay was in MyTab. The tracker's file watcher batched changes for 1 second before refreshing, then the island's opening animation added about 0.35 seconds.
+- **Fix** The watcher now batches for 0.2 seconds (`ClaudeTracker.watchLatency`).
+- **Tests** `watcherRefreshesQuickly` in `Tests/ClaudeTrackerTests/ReaderAndRegistryTests.swift` keeps the window at 0.25 seconds or less. Also checked by hand.
+
+## 8. A dragged tab didn't follow the pointer and the others jumped
+
+- **Found** 2026-12-03, from a screen recording of reordering the tabs.
+- **Symptom** The dragged tab lagged up to about 100 points behind the pointer, sometimes covered a neighbour, and the other tabs jumped instead of sliding.
+- **Root cause** Two faults. The drag distance was measured in the tab's own space, which moves every time the tab is offset or reordered, so each reading started from a moving point. And `TabReorder.settle` kept reading neighbour widths in the old order after a swap, so with the wide selected tab it could measure the dragged tab as its own neighbour and swap straight back.
+- **Fix** The drag is measured in screen space. `TabDrag` in the `Island` module keeps the tab under the pointer and owns the order during a drag. `settle` swaps the widths along with the tab.
+- **Tests** `tabStaysUnderThePointer` in `Tests/IslandTests/TabDragTests.swift` drags a tab across the strip and back, checking it's under the pointer at every step. `doesNotSwapBackAfterPassingAWideTab` in `TabReorderTests.swift` covers the width fault.

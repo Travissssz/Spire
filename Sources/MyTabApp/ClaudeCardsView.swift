@@ -4,6 +4,7 @@ import SwiftUI
 /// The Claude Code tab. Two summary cards side by side, then one card per live session.
 struct ClaudeCardsView: View {
     let tracker: ClaudeTracker
+    let history: ActivityHistory
 
     var body: some View {
         VStack(spacing: 10) {
@@ -16,6 +17,8 @@ struct ClaudeCardsView: View {
             ForEach(tracker.rows) { row in
                 SessionCard(row: row)
             }
+
+            ActivityCard(history: history)
         }
     }
 }

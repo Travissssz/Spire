@@ -55,9 +55,10 @@ final class IslandController {
     /// The window's frame. The view uses it to place the shape, which isn't
     /// always centred now that the closed island extends to the left.
     private(set) var panelFrame: CGRect = .zero
-    /// Room beside the notch when closed. The left side always holds the Claude
-    /// status icon. The right side opens up for the cup while Keep Awake holds.
-    private(set) var sides = NotchGeometry.Sides(left: sideWidth)
+    /// Room beside the notch when closed. The left side opens up for the Claude
+    /// star while a session is working. The right side opens up for the cup
+    /// while Keep Awake holds. With neither, the closed island is just the notch.
+    private(set) var sides = NotchGeometry.Sides.none
     private static let sideWidth: CGFloat = 32
 
     var phase: IslandState.Phase { state.phase }
@@ -114,18 +115,19 @@ final class IslandController {
             MainActor.assumeIsolated { self?.placeOnNotchScreen() }
         }
         placeOnNotchScreen()
-        followKeepAwake(model)
+        followLiveState(model)
     }
 
-    /// Widens the right side while the Mac is kept awake, and narrows it after.
-    /// Observation tracking fires once per change, so it re-registers each time.
-    private func followKeepAwake(_ model: AppModel) {
-        let holding = withObservationTracking {
-            model.keepAwake.isHolding
+    /// Widens the left side while Claude Code works and the right side while
+    /// the Mac is kept awake, and narrows each again after. Observation
+    /// tracking fires once per change, so it re-registers each time.
+    private func followLiveState(_ model: AppModel) {
+        let (working, holding) = withObservationTracking {
+            (model.tracker.status == .working, model.keepAwake.isHolding)
         } onChange: { [weak self] in
-            Task { @MainActor in self?.followKeepAwake(model) }
+            Task { @MainActor in self?.followLiveState(model) }
         }
-        let wanted = NotchGeometry.Sides(left: Self.sideWidth, right: holding ? Self.sideWidth : 0)
+        let wanted = NotchGeometry.Sides(left: working ? Self.sideWidth : 0, right: holding ? Self.sideWidth : 0)
         guard wanted != sides else { return }
         changePhase(to: phase) { sides = wanted }
     }

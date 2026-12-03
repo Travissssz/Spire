@@ -41,8 +41,9 @@ struct IslandView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    /// The row level with the notch. Closed, it holds the Claude status icon on
-    /// the left. Open, the tabs sit left of the notch and settings on the right.
+    /// The row level with the notch. Closed, the Claude star sits on the left
+    /// while a session works and the cup on the right while Keep Awake holds.
+    /// Open, the tabs sit left of the notch and settings on the right.
     private var notchRow: some View {
         HStack(spacing: 0) {
             ZStack(alignment: .leading) {
@@ -50,8 +51,8 @@ struct IslandView: View {
                     TabStrip(selection: $tab)
                         .padding(.leading, Theme.padding)
                         .transition(.opacity)
-                } else {
-                    ClaudeStatusIcon(status: model.tracker.status)
+                } else if model.tracker.status == .working {
+                    ClaudeWorkingIcon()
                         .frame(width: controller.leftOfNotch)
                         .transition(.opacity)
                 }
@@ -80,33 +81,14 @@ struct IslandView: View {
     }
 }
 
-/// Temporary status mark on the left of the notch. An orange sparkle while a
-/// Claude Code session is open, pulsing while it works, and a grey MyTab
-/// placeholder when no session is running. Swap for a real icon later.
-struct ClaudeStatusIcon: View {
-    let status: ClaudeTracker.Status
-
+/// Temporary mark on the left of the notch, shown only while a Claude Code
+/// session is working. A pulsing orange sparkle. Swap for a real icon later.
+struct ClaudeWorkingIcon: View {
     var body: some View {
-        Group {
-            switch status {
-            case .none:
-                Image(systemName: "slider.horizontal.3")
-                    .foregroundStyle(.gray)
-            case .idle, .working:
-                Image(systemName: "sparkle")
-                    .foregroundStyle(Theme.claude)
-                    .symbolEffect(.pulse, isActive: status == .working)
-            }
-        }
-        .font(.system(size: 13, weight: .semibold))
-        .help(helpText)
-    }
-
-    private var helpText: String {
-        switch status {
-        case .none: "No Claude Code session running"
-        case .idle: "Claude Code is idle"
-        case .working: "Claude Code is working"
-        }
+        Image(systemName: "sparkle")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Theme.claude)
+            .symbolEffect(.pulse)
+            .help("Claude Code is working")
     }
 }

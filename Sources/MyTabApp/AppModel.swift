@@ -12,6 +12,8 @@ final class AppModel {
     let mixer = AppMixer()
     let systemVolume = SystemVolume()
     let tracker = ClaudeTracker()
+    /// Daily token totals from all Claude Code history, for the activity grid.
+    let history = ActivityHistory()
     let keepAwake = KeepAwakeController()
 
     init() {

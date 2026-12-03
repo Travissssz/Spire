@@ -17,6 +17,8 @@ enum Theme {
     static let claude = Color(hex: 0xD97757)
     static let awake = Color(hex: 0xE8B04A)
     static let mixer = Color(hex: 0xF2F2F2)
+    /// The Mixer tab's icon when selected or hovered.
+    static let mixerAccent = Color(hex: 0x7CC4FF)
 
     /// Claude Code session states.
     static let working = Color(hex: 0x4CC38A)

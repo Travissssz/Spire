@@ -130,6 +130,11 @@ struct SessionRegistryTests {
 @Suite("ClaudeTracker")
 @MainActor
 struct ClaudeTrackerTests {
+    // Bug 7. A 1 second batching window made the island's star lag behind a new prompt.
+    @Test func watcherRefreshesQuickly() {
+        #expect(ClaudeTracker.watchLatency <= 0.25)
+    }
+
     @Test func buildsRowsFromSessionsAndTranscripts() throws {
         let home = try FakeClaudeHome()
         try home.addSession(pid: 100, id: "s1")

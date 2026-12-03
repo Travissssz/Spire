@@ -1,5 +1,6 @@
 // Developer tool. Prints what the tracker sees, without the app.
 // Usage: swift run mytab-debug claude
+//        swift run mytab-debug history
 import ClaudeTracker
 import Foundation
 
@@ -24,7 +25,21 @@ func printClaudeSessions() {
     print("\(tracker.rows.count) live sessions, read in \(String(format: "%.2f", elapsed))s")
 }
 
+/// Daily token totals from all transcripts, read fresh with no cache, plus how long it took.
+func printHistory() {
+    let projects = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/projects")
+    let started = Date()
+    let cache = UsageHistoryScanner.scan(projects: projects, cache: UsageHistoryCache(), calendar: .current)
+    let elapsed = Date().timeIntervalSince(started)
+    for (day, tokens) in cache.totals.sorted(by: { $0.key < $1.key }) {
+        print("\(day.key)  \(tokens)  (\(TrackerFormat.compact(tokens)))")
+    }
+    let total = cache.totals.values.reduce(0, +)
+    print("\(cache.files.count) files, \(cache.totals.count) days, \(total) tokens, scanned in \(String(format: "%.2f", elapsed))s")
+}
+
 switch CommandLine.arguments.dropFirst().first {
 case "claude": MainActor.assumeIsolated { printClaudeSessions() }
-default: print("Usage: mytab-debug claude")
+case "history": printHistory()
+default: print("Usage: mytab-debug claude | history")
 }

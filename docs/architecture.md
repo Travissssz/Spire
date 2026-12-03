@@ -35,6 +35,8 @@ Taps need macOS 14.2 or later and the System Audio Recording permission. The pac
 - The task timer starts at the user's latest prompt and stops at Claude's final reply (`stop_reason` of `end_turn`) or an Esc interrupt. Tool results and local slash commands like `/context` don't restart it.
 - `DirectoryWatcher` uses FSEvents to refresh when those folders change.
 
+- The activity grid reads every transcript under `~/.claude/projects/`, subagents included. `DailyTokenCounter` adds up tokens per local day with the same rules as `TranscriptStats`. `UsageHistoryScanner` keeps the per-file totals in `~/Library/Application Support/MyTab/usage-history.json` and re-reads only files whose size or date changed. Entries for deleted transcripts are kept, because Claude Code removes old transcripts after 30 days by default. `ActivityHistory` runs the scan in the background, at most once a minute, when the Claude Code tab opens. `swift run mytab-debug history` prints the daily totals.
+
 These file formats aren't documented by Anthropic and can change in any Claude Code update. All parsing lives in `TranscriptStats` and `SessionRegistry`, and the tests use synthetic lines in the same shape, so a format change shows up as failing tests.
 
 ## How Keep Awake works

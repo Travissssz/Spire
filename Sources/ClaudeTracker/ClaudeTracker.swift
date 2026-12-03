@@ -86,12 +86,15 @@ public final class ClaudeTracker {
     /// Readers keyed by transcript path, for main sessions and subagents alike.
     private var readers: [URL: TranscriptReader] = [:]
     @ObservationIgnored private var watcher: DirectoryWatcher?
+    /// How long the file watcher batches changes before a refresh. Short, so
+    /// the closed island's Claude star follows a new prompt quickly (bug 7).
+    public static let watchLatency: TimeInterval = 0.2
 
     public init(registry: SessionRegistry = SessionRegistry(), watch: Bool = true) {
         self.registry = registry
         if watch {
             let paths = ["sessions", "projects"].map { registry.root.appendingPathComponent($0).path }
-            watcher = DirectoryWatcher(paths: paths) { [weak self] in self?.refresh() }
+            watcher = DirectoryWatcher(paths: paths, latency: Self.watchLatency) { [weak self] in self?.refresh() }
         }
         refresh()
     }
