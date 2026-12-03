@@ -86,6 +86,23 @@ public struct NotchGeometry: Equatable, Sendable {
         phase == .expanded ? maxExpandedFrame : frame(for: phase, sides: sides, contentHeight: 0)
     }
 
+    /// How the window changes for a move to a new state.
+    public struct WindowPlan: Equatable, Sendable {
+        /// Set when the window must grow before the animation starts, so the
+        /// shape has room. It covers both the current window and the target.
+        public var growNow: CGRect?
+        /// The window once the animation has finished.
+        public var settle: CGRect
+    }
+
+    /// Sizes the window from the state being moved to, side widths included.
+    /// Using the old side widths kept the window notch-sized when the Claude
+    /// star widened the closed island, which clipped the star (bug 9).
+    public func windowPlan(from current: CGRect, to phase: IslandState.Phase, sides: Sides) -> WindowPlan {
+        let target = windowFrame(for: phase, sides: sides)
+        return WindowPlan(growNow: current.contains(target) ? nil : current.union(target), settle: target)
+    }
+
     /// The frame for a state.
     public func frame(for phase: IslandState.Phase, sides: Sides, contentHeight: CGFloat) -> CGRect {
         switch phase {

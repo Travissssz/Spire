@@ -1,13 +1,16 @@
 import ClaudeTracker
 import SwiftUI
 
-/// The Claude Code tab. Two summary cards side by side, then one card per live session.
+/// The Claude Code tab. Usage limits, two summary cards side by side, then one card per live session.
 struct ClaudeCardsView: View {
     let tracker: ClaudeTracker
     let history: ActivityHistory
+    let limits: RateLimitsMonitor
 
     var body: some View {
         VStack(spacing: 10) {
+            LimitsCard(limits: limits.limits)
+
             HStack(alignment: .top, spacing: 10) {
                 NowCard(tracker: tracker)
                 TokensCard(tracker: tracker)
@@ -166,8 +169,6 @@ private struct ContextBar: View {
     let window: Int
     let fraction: Double
 
-    private static let nearlyFull = Color(hex: 0xE5534B)
-
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack {
@@ -183,7 +184,7 @@ private struct ContextBar: View {
                     .foregroundStyle(Theme.text)
                     .frame(minWidth: 36, alignment: .trailing)
             }
-            MeterBar(value: fraction, tint: fraction > 0.85 ? Self.nearlyFull : Theme.claude)
+            MeterBar(value: fraction, tint: fraction > 0.85 ? Theme.danger : Theme.claude)
         }
     }
 }

@@ -1,9 +1,9 @@
 import Island
 import SwiftUI
 
-/// The three features, shown as tabs in the island and the menu bar fallback.
+/// The features, shown as tabs in the island and the menu bar fallback.
 enum FeatureTab: String, CaseIterable, Identifiable {
-    case mixer, claude, awake
+    case mixer, claude, awake, clipboard
 
     var id: String { rawValue }
 
@@ -12,6 +12,7 @@ enum FeatureTab: String, CaseIterable, Identifiable {
         case .mixer: "Mixer"
         case .claude: "Claude Code"
         case .awake: "Keep Awake"
+        case .clipboard: "Clipboard"
         }
     }
 
@@ -20,6 +21,7 @@ enum FeatureTab: String, CaseIterable, Identifiable {
         case .mixer: "speaker.wave.2.fill"
         case .claude: "sparkle"
         case .awake: "cup.and.heat.waves.fill"
+        case .clipboard: "doc.on.clipboard.fill"
         }
     }
 
@@ -28,12 +30,13 @@ enum FeatureTab: String, CaseIterable, Identifiable {
         case .mixer: Theme.mixerAccent
         case .claude: Theme.claude
         case .awake: Theme.awake
+        case .clipboard: Theme.clipboard
         }
     }
 }
 
 /// Tab buttons. The selected tab shows its icon and name, the others only
-/// their icon, so all three fit beside the notch.
+/// their icon, so they all fit beside the notch.
 ///
 /// Press and hold a tab, then drag it along the strip to reorder. The others
 /// slide aside as it passes them. The order is saved and shared with the menu
@@ -198,9 +201,11 @@ struct FeatureContentView: View {
                 appsCard
             }
         case .claude:
-            ClaudeCardsView(tracker: model.tracker, history: model.history)
+            ClaudeCardsView(tracker: model.tracker, history: model.history, limits: model.limits)
         case .awake:
             KeepAwakeCard(controller: model.keepAwake, claudeWorking: model.tracker.anyWorking)
+        case .clipboard:
+            ClipboardCard(model: model)
         }
     }
 

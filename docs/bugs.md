@@ -66,3 +66,11 @@ anyone can check that the bug stays fixed.
 - **Root cause** Two faults. The drag distance was measured in the tab's own space, which moves every time the tab is offset or reordered, so each reading started from a moving point. And `TabReorder.settle` kept reading neighbour widths in the old order after a swap, so with the wide selected tab it could measure the dragged tab as its own neighbour and swap straight back.
 - **Fix** The drag is measured in screen space. `TabDrag` in the `Island` module keeps the tab under the pointer and owns the order during a drag. `settle` swaps the widths along with the tab.
 - **Tests** `tabStaysUnderThePointer` in `Tests/IslandTests/TabDragTests.swift` drags a tab across the strip and back, checking it's under the pointer at every step. `doesNotSwapBackAfterPassingAWideTab` in `TabReorderTests.swift` covers the width fault.
+
+## 9. The Claude star only appeared after hovering the notch
+
+- **Found** 2026-12-03, by Travis.
+- **Symptom** When a Claude Code session started working, the star beside the notch stayed hidden until the pointer moved over the notch.
+- **Root cause** Measured by logging the window frame and the shape the view drew. The closed island's shape grew to make room for the star, but the window around it stayed notch-sized, so the star was drawn outside the window and clipped. `changePhase` sized the window from the side widths before the change, because the closure that sets the new widths hadn't run yet. A hover resized the window again with the new widths, which is why the star then showed.
+- **Fix** The window size now comes from `NotchGeometry.windowPlan`, which takes the side widths being moved to. `changePhase` must be given them.
+- **Tests** `widerSidesGrowTheWindowRightAway` in `Tests/IslandTests/WindowPlanTests.swift`, plus two more for shrinking and opening. Checked in the real app by logging the window frame as the star appeared.

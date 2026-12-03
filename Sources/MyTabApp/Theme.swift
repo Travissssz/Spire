@@ -19,10 +19,14 @@ enum Theme {
     static let mixer = Color(hex: 0xF2F2F2)
     /// The Mixer tab's icon when selected or hovered.
     static let mixerAccent = Color(hex: 0x7CC4FF)
+    /// The Clipboard tab, and the highlight while cycling with the shortcut.
+    static let clipboard = Color(hex: 0xB59CFF)
 
     /// Claude Code session states.
     static let working = Color(hex: 0x4CC38A)
     static let waiting = Color(hex: 0xE5C04A)
+    /// Meters that are nearly full.
+    static let danger = Color(hex: 0xE5534B)
 
     /// Corners step down by level, so each level reads as sitting inside the last.
     enum Radius {

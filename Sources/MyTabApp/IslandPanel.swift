@@ -116,6 +116,33 @@ final class IslandController {
         }
         placeOnNotchScreen()
         followLiveState(model)
+        model.showClipboard = { [weak self] in self?.show(.clipboard) }
+        model.hideIsland = { [weak self] in self?.close() }
+        model.prepareForPaste = { [weak self] in self?.closeForPaste() }
+    }
+
+    /// Opens on a tab for a global shortcut. Doesn't take keyboard focus, so
+    /// the app you're typing in keeps it.
+    func show(_ tab: FeatureTab) {
+        UserDefaults.standard.set(tab.rawValue, forKey: "selectedTab")
+        guard phase != .expanded else { return }
+        send(.toggle, takeFocus: false)
+    }
+
+    func close() {
+        guard phase == .expanded else { return }
+        send(.escape)
+    }
+
+    /// Closes the island and gives keyboard focus back before a paste. While
+    /// the island is key, a pasted Cmd+V would go to it instead of the app
+    /// underneath. Ordering a non-activating panel out hands focus back to the
+    /// app in front, and ordering it straight back in doesn't take it again.
+    func closeForPaste() {
+        close()
+        guard panel.isKeyWindow else { return }
+        panel.orderOut(nil)
+        panel.orderFrontRegardless()
     }
 
     /// Widens the left side while Claude Code works and the right side while
@@ -129,7 +156,7 @@ final class IslandController {
         }
         let wanted = NotchGeometry.Sides(left: working ? Self.sideWidth : 0, right: holding ? Self.sideWidth : 0)
         guard wanted != sides else { return }
-        changePhase(to: phase) { sides = wanted }
+        changePhase(to: phase, sides: wanted) { sides = wanted }
     }
 
     /// The controller alone sets the window frame. By default a hosting view
@@ -141,15 +168,16 @@ final class IslandController {
         return view
     }
 
-    func send(_ event: IslandState.Event) {
+    /// `takeFocus` makes the island key when it opens, so Escape closes it.
+    func send(_ event: IslandState.Event, takeFocus: Bool = true) {
         var next = state
         guard next.handle(event) else {
             state = next  // Keeps pointerInside up to date.
             return
         }
-        changePhase(to: next.phase) { state = next }
+        changePhase(to: next.phase, sides: sides) { state = next }
         if phase == .expanded {
-            panel.makeKey()
+            if takeFocus { panel.makeKey() }
             startMonitoring()
         } else {
             stopMonitoring()
@@ -173,16 +201,19 @@ final class IslandController {
     /// Grows the window first, without animation, so the shape has room.
     /// Then animates the shape. Once the animation ends the window shrinks to
     /// fit, so empty space stops catching clicks meant for the menu bar.
-    private func changePhase(to newPhase: IslandState.Phase, _ change: () -> Void) {
-        guard let window = geometry?.windowFrame(for: newPhase, sides: sides) else {
+    /// `newSides` must be the side widths after `change`, not the current ones (bug 9).
+    private func changePhase(to newPhase: IslandState.Phase, sides newSides: NotchGeometry.Sides,
+                             _ change: () -> Void) {
+        guard let plan = geometry?.windowPlan(from: panelFrame, to: newPhase, sides: newSides) else {
             change()
             return
         }
-        if !panelFrame.contains(window) { setPanelFrame(panelFrame.union(window)) }
+        if let grown = plan.growNow { setPanelFrame(grown) }
         withAnimation(Self.animation, change)
         // Cancels any shrink still pending from an earlier change, such as
         // closing and reopening within the animation time.
         resizeGeneration += 1
+        let window = plan.settle
         guard window != panelFrame else { return }
         let generation = resizeGeneration
         Task { @MainActor [weak self] in

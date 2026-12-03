@@ -11,6 +11,7 @@ MyTab is a macOS menu bar and notch app built as one Swift package. All logic li
 | `ClaudeTracker` | Finds running Claude Code sessions and reads their transcripts for tokens, context use and activity. | `ClaudeTrackerTests` |
 | `KeepAwake` | Holds an IOKit power assertion on demand, for a set time, or while Claude Code is working. | `KeepAwakeTests` |
 | `Island` | Geometry and open or closed state for the notch island. Pure, no AppKit. | `IslandTests` |
+| `Clipboard` | Clipboard history (last 10 copies), global shortcuts and paste. Ported from ClipStack. | `ClipboardTests`, manual |
 | `MyTabApp` | Menu bar and notch UI. `AppModel` owns the features and links Claude Code activity to Keep Awake. `IslandController` connects the island state to a real window. No other logic. | `MyTabAppTests` (window setup), manual |
 | `mytab-debug` | Terminal tool for developers. `swift run mytab-debug claude` prints what the tracker sees. | Manual |
 
@@ -39,12 +40,30 @@ Taps need macOS 14.2 or later and the System Audio Recording permission. The pac
 
 These file formats aren't documented by Anthropic and can change in any Claude Code update. All parsing lives in `TranscriptStats` and `SessionRegistry`, and the tests use synthetic lines in the same shape, so a format change shows up as failing tests.
 
+## Usage limits
+
+Claude Code keeps no record of the 5-hour and weekly limits on disk. It does pass them to a status line command after each reply, in the `rate_limits` part of its input (Pro, Max and Ultra plans only).
+
+- The status line script lives in `StatusLineScript` as text. MyTab writes it to `~/Library/Application Support/MyTab/statusline.sh` on every launch, so the setting is the same on every Mac and survives moving the repo. Set it once in `~/.claude/settings.json` as `"statusLine": { "type": "command", "command": "\"$HOME/Library/Application Support/MyTab/statusline.sh\"" }`.
+- The script saves only `rate_limits` to `~/Library/Application Support/MyTab/limits.json`, using the built-in `plutil`, and prints a short line such as `5h 32% · wk 29%`. Input without limits is skipped, so it never wipes good numbers. It makes no requests and uses no usage.
+- `RateLimitsMonitor` in `ClaudeTracker` watches that file. `RateLimits` parses it and is fully tested, as is the script itself.
+- The numbers only change while a session replies. A window whose reset time has passed shows 0%, and the card says when the numbers were last updated.
+
 ## How Keep Awake works
 
 - `KeepAwakePolicy` decides from the mode, the time and Claude Code activity whether to hold. It's pure and fully tested.
 - `KeepAwakeController` applies that decision through `PowerAssertion`, an IOKit wrapper. System mode lets the display sleep. Display mode keeps it on.
 - In "while Claude Code works" mode, `AppModel` passes `ClaudeTracker.anyWorking` to the controller whenever sessions change, even when the menu is closed.
 - Limits. A closed laptop lid on battery still sleeps, because macOS doesn't allow apps to stop it. A session waiting on a permission prompt still counts as working, because the transcript looks the same as a running tool.
+
+## How the clipboard works
+
+- `ClipboardStore` checks the system clipboard every 0.3 seconds and keeps the last 10 copies in memory, never on disk. Copies marked as concealed or transient (password managers) are skipped. Files are checked before text, because Finder puts the file name on the clipboard too.
+- `ClipHistory` holds the list rules (cap, repeats, ticks, collect mode). It's pure and fully tested. `PreviewText` cuts tile text to 140 characters.
+- `GlobalHotKey` wraps Carbon `RegisterEventHotKey`. It needs no permission and swallows the keypress. The shortcuts are Ctrl+Option with V (cycle, add Shift to go back), C (collect mode) and A (paste ticked).
+- `CycleSession` runs the cycle. Each V press moves the highlight, and releasing Ctrl or Option pastes. Return and Esc shortcuts are registered only while cycling. The island opens on the Clipboard tab without taking keyboard focus.
+- `Paster` writes to the clipboard, waits for the shortcut keys to come up, then posts Cmd+V. That needs Accessibility permission. It skips the paste if the front app changed, or if MyTab itself is in front. The item stays on the clipboard either way.
+- Before a paste the island hands keyboard focus back, otherwise Cmd+V would go to the island.
 
 ## How the notch island works
 

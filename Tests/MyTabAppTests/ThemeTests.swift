@@ -14,6 +14,6 @@ struct ThemeTests {
 
     // The selected tab is saved by raw value, so renaming a case would lose it.
     @Test func tabRawValuesAreStable() {
-        #expect(FeatureTab.allCases.map(\.rawValue) == ["mixer", "claude", "awake"])
+        #expect(FeatureTab.allCases.map(\.rawValue) == ["mixer", "claude", "awake", "clipboard"])
     }
 }
