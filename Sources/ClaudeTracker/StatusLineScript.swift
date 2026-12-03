@@ -56,7 +56,9 @@ printf '%s\n' "$limits" > "$tmp" && mv -f "$tmp" "$file"
 
 percent() {
     value=$(plutil -extract "$1.used_percentage" raw -o - "$file" 2>/dev/null) || return
-    printf '%.0f%%' "$value"
+    # The C locale reads the dot decimal whatever the Mac's region is. The
+    # shell's own printf ignores a one-off LC_ALL, so this uses the program.
+    LC_ALL=C /usr/bin/printf '%.0f%%' "$value"
 }
 
 five=$(percent five_hour)

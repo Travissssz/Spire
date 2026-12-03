@@ -245,9 +245,11 @@ final class IslandController {
         }.first
         guard let target = geometry?.windowFrame(for: phase, sides: sides) else {
             if phase == .expanded { send(.clickedOutside) }
+            state.hasNotchScreen = false
             panel.orderOut(nil)
             return
         }
+        state.hasNotchScreen = true
         setPanelFrame(target)
         panel.orderFrontRegardless()
     }

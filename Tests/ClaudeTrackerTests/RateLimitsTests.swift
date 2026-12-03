@@ -76,12 +76,14 @@ struct RateLimitsMonitorTests {
 /// Installs the status line script into a temporary home folder and runs it with made-up input.
 @Suite("Status line script")
 struct StatusLineScriptTests {
-    private func run(_ input: String, home: URL) throws -> String {
+    private func run(_ input: String, home: URL, locale: String? = nil) throws -> String {
         let script = home.appendingPathComponent("Library/Application Support/MyTab/statusline.sh")
         try StatusLineScript.install(at: script)
         let process = Process()
         process.executableURL = script
-        process.environment = ["HOME": home.path, "PATH": "/usr/bin:/bin"]
+        var environment = ["HOME": home.path, "PATH": "/usr/bin:/bin"]
+        if let locale { environment["LC_ALL"] = locale }
+        process.environment = environment
         let stdin = Pipe(), stdout = Pipe()
         process.standardInput = stdin
         process.standardOutput = stdout
@@ -106,6 +108,16 @@ struct StatusLineScriptTests {
         #expect(!String(decoding: data, as: UTF8.self).contains("somewhere"))
         let limits = try #require(RateLimits.parse(data, updatedAt: .now))
         #expect(limits.fiveHour?.usedPercentage == 23.5)
+    }
+
+    // Bug 14. printf follows the locale, so with a comma decimal it rejected
+    // "23.5" and printed 0%.
+    @Test func printsPercentagesUnderACommaDecimalLocale() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("mytab-home-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let input = #"{"rate_limits":{"five_hour":{"used_percentage":23.5,"resets_at":1738425600}}}"#
+        let line = try run(input, home: home, locale: "de_DE.UTF-8")
+        #expect(line == "5h 24%")
     }
 
     @Test func inputWithoutLimitsLeavesTheFileAlone() throws {

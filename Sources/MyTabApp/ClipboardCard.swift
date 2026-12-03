@@ -58,7 +58,7 @@ struct ClipboardCard: View {
             .padding(-Self.hoverRoom)
             // Keeps the item picked with the shortcut in view.
             .onChange(of: model.cycle.selected) { _, index in
-                guard model.cycle.isActive, history.items.indices.contains(index) else { return }
+                guard model.cycle.isActive, let index, history.items.indices.contains(index) else { return }
                 withAnimation(.snappy(duration: 0.2)) { proxy.scrollTo(history.items[index].id) }
             }
         }

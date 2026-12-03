@@ -14,8 +14,10 @@ import Observation
 @Observable
 public final class CycleSession {
     public private(set) var isActive = false
-    /// Index of the highlighted item in the history.
-    public private(set) var selected = 0
+    /// The highlighted item, kept by ID so new copies don't move it.
+    private var selection = CycleSelection()
+    /// Where the highlighted item is in the history now. Nil if it dropped off.
+    public var selected: Int? { selection.index(in: store.items) }
 
     /// The cycle started. Show the list.
     @ObservationIgnored public var onOpen: (() -> Void)?
@@ -43,14 +45,14 @@ public final class CycleSession {
             guard !store.items.isEmpty else { return }
             begin()
         }
-        selected = CycleCursor.step(from: selected, count: store.items.count, backwards: backwards)
+        selection.step(in: store.items, backwards: backwards)
         // A quick tap can release the keys before we get here.
         if !NSEvent.modifierFlags.contains(Self.heldModifiers) { commit() }
     }
 
     public func toggleTickOnSelection() {
-        guard isActive, store.items.indices.contains(selected) else { return }
-        store.toggleTick(store.items[selected].id)
+        guard isActive, let id = selection.id else { return }
+        store.toggleTick(id)
     }
 
     /// Puts the ticks back as they were and pastes nothing.
@@ -68,7 +70,7 @@ public final class CycleSession {
 
     private func begin() {
         isActive = true
-        selected = 0
+        selection.begin(in: store.items)
         ticksAtOpen = store.history.tickedIDs
         installMonitors()
         onOpen?()
@@ -76,7 +78,7 @@ public final class CycleSession {
 
     private func commit() {
         guard isActive else { return }
-        let action = CycleCommit.decide(history: store.history, selected: selected)
+        let action = CycleCommit.decide(history: store.history, selectedID: selection.id)
         finish()
         onCommit?(action)
     }

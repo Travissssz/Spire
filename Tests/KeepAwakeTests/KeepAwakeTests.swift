@@ -127,3 +127,30 @@ struct PowerAssertionTests {
         #expect(!assertion.isHeld)
     }
 }
+
+// Bug 13. The 1 hour and 3 hours pills never showed as selected, because
+// the controller didn't keep which duration was picked.
+@Suite("Timed pill")
+@MainActor
+struct TimedPillTests {
+    @Test func remembersTheChosenDurationUntilTheModeChanges() {
+        let controller = KeepAwakeController(assertion: FakeAssertion(), now: { Date(timeIntervalSince1970: 1_000) })
+        #expect(controller.timedDuration == nil)
+        controller.keepAwake(for: KeepAwakeController.oneHour)
+        #expect(controller.timedDuration == KeepAwakeController.oneHour)
+        controller.keepAwake(for: KeepAwakeController.threeHours)
+        #expect(controller.timedDuration == KeepAwakeController.threeHours)
+        controller.setMode(.indefinitely)
+        #expect(controller.timedDuration == nil)
+    }
+
+    @Test func forgetsTheDurationWhenTheTimerRunsOut() {
+        var clock = Date(timeIntervalSince1970: 1_000)
+        let controller = KeepAwakeController(assertion: FakeAssertion(), now: { clock })
+        controller.keepAwake(for: 3600)
+        clock = clock.addingTimeInterval(3600)
+        controller.update()
+        #expect(controller.mode == .off)
+        #expect(controller.timedDuration == nil)
+    }
+}

@@ -11,6 +11,13 @@ public final class KeepAwakeController {
     public private(set) var mode: KeepAwakeMode = .off
     public var keepDisplayOn = false { didSet { update() } }
     public private(set) var isHolding = false
+    /// The duration picked for a timed mode, so the matching pill shows as
+    /// selected (bug 13). Nil in every other mode.
+    public private(set) var timedDuration: TimeInterval?
+
+    /// The timed modes the card offers.
+    public static let oneHour: TimeInterval = 3600
+    public static let threeHours: TimeInterval = 3 * 3600
 
     private let assertion: PowerAssertionProviding
     private let now: () -> Date
@@ -24,6 +31,7 @@ public final class KeepAwakeController {
 
     public func setMode(_ newMode: KeepAwakeMode) {
         mode = newMode
+        timedDuration = nil
         scheduleExpiry()
         update()
     }
@@ -31,6 +39,7 @@ public final class KeepAwakeController {
     /// Convenience for "keep awake for the next N seconds".
     public func keepAwake(for duration: TimeInterval) {
         setMode(.until(now().addingTimeInterval(duration)))
+        timedDuration = duration
     }
 
     public func setClaudeWorking(_ working: Bool) {
@@ -43,6 +52,7 @@ public final class KeepAwakeController {
     public func update() {
         if KeepAwakePolicy.expired(mode, now: now()) {
             mode = .off
+            timedDuration = nil
             expiryTimer?.invalidate()
         }
         if KeepAwakePolicy.shouldHold(mode, now: now(), claudeWorking: claudeWorking) {

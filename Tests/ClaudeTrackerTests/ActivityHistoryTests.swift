@@ -186,3 +186,32 @@ struct UsageHistoryScannerTests {
         #expect(UsageHistoryScanner.load(from: home.root.appendingPathComponent("none.json")) == UsageHistoryCache())
     }
 }
+
+// Bug 15. Cached days were keyed in the time zone of the scan. Unchanged
+// files were never read again, so after travelling old days stayed in the
+// old zone while new files used the new one.
+@Suite("Usage history time zone")
+struct UsageHistoryTimeZoneTests {
+    func calendar(_ zone: String) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: zone)!
+        return calendar
+    }
+
+    @Test func rescansFilesWhenTheTimeZoneChanges() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("mytab-usage-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // 23:30 in London on 2 December is 15:30 in San Francisco the same day,
+        // and 00:30 on 3 December in Paris.
+        let line = #"{"type":"assistant","timestamp":"2026-12-02T23:30:00.000Z","message":{"id":"m1","usage":{"input_tokens":10,"output_tokens":5}}}"#
+        try Data((line + "\n").utf8).write(to: folder.appendingPathComponent("s.jsonl"))
+
+        let london = UsageHistoryScanner.scan(projects: folder, cache: UsageHistoryCache(), calendar: calendar("Europe/London"))
+        #expect(london.totals.keys.map(\.key) == ["2026-12-02"])
+
+        let paris = UsageHistoryScanner.scan(projects: folder, cache: london, calendar: calendar("Europe/Paris"))
+        #expect(paris.totals.keys.map(\.key) == ["2026-12-03"])
+        #expect(paris.timeZone == "Europe/Paris")
+    }
+}

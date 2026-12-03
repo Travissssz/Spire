@@ -35,6 +35,10 @@ public enum SessionActivity: Equatable, Sendable {
 ///   `includeSidechain: true`.
 /// - Context in use is the latest message's input plus cache tokens.
 /// - An `ai-title` line carries the session's title in `aiTitle`.
+/// - A `/compact` summary is a plain user message with `isCompactSummary`.
+///   It isn't a prompt. Auto-compact writes one in the middle of a task.
+/// - An API error is a `<synthetic>` assistant message with stop reason
+///   `stop_sequence`. Claude Code can then carry on with a fallback model.
 public struct TranscriptStats: Equatable, Sendable {
     public private(set) var totals = TokenTotals()
     public private(set) var contextTokens = 0
@@ -49,6 +53,9 @@ public struct TranscriptStats: Equatable, Sendable {
     /// How long the most recent finished task took, from prompt to final reply.
     public private(set) var lastTaskDuration: TimeInterval?
     private var latestPromptDate: Date?
+    /// True when the task ended on a stop other than `end_turn`, such as an
+    /// API error. Claude may still carry on, which reopens the task.
+    private var endedEarly = false
     private var seenMessageIDs: Set<String> = []
     /// True for subagent transcripts, where every line is a sidechain line.
     private let includeSidechain: Bool
@@ -69,7 +76,7 @@ public struct TranscriptStats: Equatable, Sendable {
 
         switch record.type {
         case "user":
-            guard record.isMeta != true else { return }
+            guard record.isMeta != true, record.isCompactSummary != true else { return }
             touch(record.timestamp)
             let date = record.timestamp.flatMap(Self.parseDate)
             switch record.message?.content?.kind {
@@ -81,6 +88,7 @@ public struct TranscriptStats: Equatable, Sendable {
                 activity = .working
                 latestPromptDate = date
                 currentTaskStart = date
+                endedEarly = false
             case .toolResult, .none:
                 activity = .working
             case .localCommand:
@@ -91,8 +99,18 @@ public struct TranscriptStats: Equatable, Sendable {
             guard let message = record.message else { return }
             touch(record.timestamp)
             if let stop = message.stopReason {
-                activity = stop == "end_turn" ? .waitingForYou : .working
-                if stop == "end_turn" { finishTask(at: record.timestamp.flatMap(Self.parseDate)) }
+                if Self.continuingStops.contains(stop) {
+                    activity = .working
+                    if endedEarly, currentTaskStart == nil, let start = latestPromptDate {
+                        currentTaskStart = start
+                        endedEarly = false
+                    }
+                } else {
+                    // end_turn, plus stop_sequence (API errors), max_tokens and refusal.
+                    activity = .waitingForYou
+                    finishTask(at: record.timestamp.flatMap(Self.parseDate))
+                    endedEarly = stop != "end_turn"
+                }
             }
             if let model = message.model, !model.hasPrefix("<") { self.model = model }
             guard let usage = message.usage else { return }
@@ -112,6 +130,9 @@ public struct TranscriptStats: Equatable, Sendable {
             return
         }
     }
+
+    /// Stop reasons that mean Claude is still going. Any other stop ends the task.
+    static let continuingStops: Set<String> = ["tool_use", "pause_turn"]
 
     private mutating func finishTask(at end: Date?) {
         if let start = latestPromptDate, let end, end >= start {
@@ -135,6 +156,7 @@ public struct TranscriptStats: Equatable, Sendable {
         let type: String?
         let isSidechain: Bool?
         let isMeta: Bool?
+        let isCompactSummary: Bool?
         let timestamp: String?
         let aiTitle: String?
         let message: Message?
@@ -174,9 +196,13 @@ public struct TranscriptStats: Equatable, Sendable {
                 return
             }
             let blocks = (try? container.decode([Block].self)) ?? []
-            if blocks.contains(where: { $0.type == "tool_result" }) {
+            let texts = blocks.filter { $0.type == "text" }.compactMap(\.text)
+            // An interrupt can sit beside a tool result, so look for it first.
+            if texts.contains(where: { Self.kind(ofText: $0) == .interrupt }) {
+                kind = .interrupt
+            } else if blocks.contains(where: { $0.type == "tool_result" }) {
                 kind = .toolResult
-            } else if let text = blocks.first(where: { $0.type == "text" })?.text {
+            } else if let text = texts.first {
                 kind = Self.kind(ofText: text)
             } else {
                 kind = .prompt

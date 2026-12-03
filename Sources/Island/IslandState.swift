@@ -20,6 +20,12 @@ public struct IslandState: Equatable, Sendable {
     /// Tracked even while open, so closing with Escape lands on the hover state
     /// when the pointer is still over the island.
     public private(set) var pointerInside = false
+    /// False when no screen has a notch, such as with the lid closed on an
+    /// external display. The window is hidden then, so the island can't open
+    /// (bug 16). Turning it off closes an open island.
+    public var hasNotchScreen = true {
+        didSet { if !hasNotchScreen { phase = .collapsed } }
+    }
 
     public init() {}
 
@@ -43,6 +49,7 @@ public struct IslandState: Equatable, Sendable {
         case .toggle:
             phase = phase == .expanded ? restingPhase : .expanded
         }
+        if phase == .expanded, !hasNotchScreen { phase = before }
         return phase != before
     }
 

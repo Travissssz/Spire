@@ -25,6 +25,14 @@ enum Line {
         Data(#"{"type":"user","timestamp":"\#(time)","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user]"}]}}"#.utf8)
     }
 
+    static func compactSummary(time: String = "2026-12-02T10:00:00.000Z") -> Data {
+        Data(#"{"type":"user","isCompactSummary":true,"isVisibleInTranscriptOnly":true,"timestamp":"\#(time)","message":{"role":"user","content":"This session is being continued from a previous conversation."}}"#.utf8)
+    }
+
+    static func toolResultWithInterrupt(time: String = "2026-12-02T10:00:00.000Z") -> Data {
+        Data(#"{"type":"user","timestamp":"\#(time)","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"rejected"},{"type":"text","text":"[Request interrupted by user for tool use]"}]}}"#.utf8)
+    }
+
     static func title(_ text: String) -> Data {
         Data(#"{"type":"ai-title","aiTitle":"\#(text)"}"#.utf8)
     }
@@ -159,6 +167,83 @@ struct TaskTimerTests {
         stats.consume(Line.user(time: "2026-12-02T11:00:00.000Z"))
         #expect(stats.currentTaskStart == date("2026-12-02T11:00:00.000Z"))
         #expect(stats.lastTaskDuration == 10)
+    }
+
+    // Bug 10. An API error is a synthetic message with stop_reason "stop_sequence".
+    // Only "end_turn" ended a task, so the star stayed on until the next prompt.
+    @Test func apiErrorEndsTheTask() {
+        var stats = TranscriptStats()
+        stats.consume(Line.user(time: "2026-12-02T10:00:00.000Z"))
+        stats.consume(Line.toolResult(time: "2026-12-02T10:00:20.000Z"))
+        stats.consume(Line.assistant(id: "e", stop: "stop_sequence", model: "<synthetic>", time: "2026-12-02T10:00:30.000Z"))
+        #expect(stats.currentTaskStart == nil)
+        #expect(stats.activity == .waitingForYou)
+    }
+
+    @Test func maxTokensAndRefusalEndTheTask() {
+        for stop in ["max_tokens", "refusal"] {
+            var stats = TranscriptStats()
+            stats.consume(Line.user(time: "2026-12-02T10:00:00.000Z"))
+            stats.consume(Line.assistant(id: "a", stop: stop, time: "2026-12-02T10:00:10.000Z"))
+            #expect(stats.currentTaskStart == nil, "\(stop)")
+        }
+    }
+
+    @Test func pauseTurnKeepsWorking() {
+        var stats = TranscriptStats()
+        stats.consume(Line.user(time: "2026-12-02T10:00:00.000Z"))
+        stats.consume(Line.assistant(id: "a", stop: "pause_turn", time: "2026-12-02T10:00:10.000Z"))
+        #expect(stats.currentTaskStart == date("2026-12-02T10:00:00.000Z"))
+        #expect(stats.activity == .working)
+    }
+
+    // Bug 10. After an API error Claude Code can fall back to another model and
+    // carry on. The task picks up again from the original prompt.
+    @Test func workAfterAnApiErrorReopensTheTask() {
+        var stats = TranscriptStats()
+        stats.consume(Line.user(time: "2026-12-02T10:00:00.000Z"))
+        stats.consume(Line.assistant(id: "e", stop: "stop_sequence", model: "<synthetic>", time: "2026-12-02T10:00:05.000Z"))
+        stats.consume(Line.assistant(id: "a", stop: "tool_use", model: "claude-sonnet-5-5", time: "2026-12-02T10:00:09.000Z"))
+        #expect(stats.currentTaskStart == date("2026-12-02T10:00:00.000Z"))
+        stats.consume(Line.assistant(id: "b", stop: "end_turn", time: "2026-12-02T10:01:00.000Z"))
+        #expect(stats.currentTaskStart == nil)
+        #expect(stats.lastTaskDuration == 60)
+    }
+
+    @Test func toolUseAfterAFinalReplyDoesNotReopen() {
+        var stats = TranscriptStats()
+        stats.consume(Line.user(time: "2026-12-02T10:00:00.000Z"))
+        stats.consume(Line.assistant(id: "a", stop: "end_turn", time: "2026-12-02T10:00:10.000Z"))
+        stats.consume(Line.assistant(id: "b", stop: "tool_use", time: "2026-12-02T10:00:20.000Z"))
+        #expect(stats.currentTaskStart == nil)
+    }
+
+    // Bug 10. A manual /compact writes its summary as a plain user message,
+    // which counted as a prompt and started a task nothing ever ended.
+    @Test func compactSummaryDoesNotStartATask() {
+        var stats = TranscriptStats()
+        stats.consume(Line.user(time: "2026-12-02T10:00:00.000Z"))
+        stats.consume(Line.assistant(id: "a", stop: "end_turn", time: "2026-12-02T10:00:10.000Z"))
+        stats.consume(Line.compactSummary(time: "2026-12-02T10:05:00.000Z"))
+        #expect(stats.currentTaskStart == nil)
+        #expect(stats.activity == .waitingForYou)
+    }
+
+    // Auto-compact happens mid-task. The task keeps its original start.
+    @Test func autoCompactKeepsTheTaskStart() {
+        var stats = TranscriptStats()
+        stats.consume(Line.user(time: "2026-12-02T10:00:00.000Z"))
+        stats.consume(Line.toolResult(time: "2026-12-02T10:03:00.000Z"))
+        stats.consume(Line.compactSummary(time: "2026-12-02T10:04:00.000Z"))
+        #expect(stats.currentTaskStart == date("2026-12-02T10:00:00.000Z"))
+    }
+
+    @Test func interruptBesideAToolResultEndsTheTask() {
+        var stats = TranscriptStats()
+        stats.consume(Line.user(time: "2026-12-02T10:00:00.000Z"))
+        stats.consume(Line.toolResultWithInterrupt(time: "2026-12-02T10:00:40.000Z"))
+        #expect(stats.currentTaskStart == nil)
+        #expect(stats.activity == .waitingForYou)
     }
 }
 

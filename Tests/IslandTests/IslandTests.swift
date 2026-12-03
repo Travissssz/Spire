@@ -110,6 +110,28 @@ struct NotchGeometryTests {
     }
 }
 
+// Bug 16. With no notch screen the window is hidden, but the clipboard
+// shortcut still marked the island as open and started watching clicks.
+@Suite("No notch screen")
+struct NoNotchScreenTests {
+    @Test func cannotOpenWithoutANotchScreen() {
+        var state = IslandState()
+        state.hasNotchScreen = false
+        let toggled = state.handle(.toggle)
+        let clicked = state.handle(.clicked)
+        #expect(!toggled && !clicked)
+        #expect(state.phase == .collapsed)
+    }
+
+    @Test func losingTheScreenClosesTheIsland() {
+        var state = IslandState()
+        let opened = state.handle(.toggle)
+        #expect(opened)
+        state.hasNotchScreen = false
+        #expect(state.phase == .collapsed)
+    }
+}
+
 @Suite("IslandState")
 struct IslandStateTests {
     @Test func startsCollapsed() {

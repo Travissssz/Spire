@@ -30,8 +30,12 @@ struct KeepAwakeCard: View {
                     GridRow {
                         ModePill(title: "Off", selected: controller.mode == .off) { controller.setMode(.off) }
                         ModePill(title: "On", selected: controller.mode == .indefinitely) { controller.setMode(.indefinitely) }
-                        ModePill(title: "1 hour", selected: false) { controller.keepAwake(for: 3600) }
-                        ModePill(title: "3 hours", selected: false) { controller.keepAwake(for: 3 * 3600) }
+                        ModePill(title: "1 hour", selected: controller.timedDuration == KeepAwakeController.oneHour) {
+                            controller.keepAwake(for: KeepAwakeController.oneHour)
+                        }
+                        ModePill(title: "3 hours", selected: controller.timedDuration == KeepAwakeController.threeHours) {
+                            controller.keepAwake(for: KeepAwakeController.threeHours)
+                        }
                     }
                     GridRow {
                         ModePill(title: "While Claude Code works", systemImage: FeatureTab.claude.systemImage,

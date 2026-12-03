@@ -85,16 +85,27 @@ public final class ClaudeTracker {
     private let registry: SessionRegistry
     /// Readers keyed by transcript path, for main sessions and subagents alike.
     private var readers: [URL: TranscriptReader] = [:]
+    @ObservationIgnored private let metaCache = SubagentMetaCache()
     @ObservationIgnored private var watcher: DirectoryWatcher?
     /// How long the file watcher batches changes before a refresh. Short, so
     /// the closed island's Claude star follows a new prompt quickly (bug 7).
     public static let watchLatency: TimeInterval = 0.2
+    /// A session that crashes or is killed changes no file, so the watcher
+    /// never fires. This slow refresh drops it out (bug 10).
+    public static let pollInterval: TimeInterval = 10
+    @ObservationIgnored private var pollTimer: Timer?
 
     public init(registry: SessionRegistry = SessionRegistry(), watch: Bool = true) {
         self.registry = registry
         if watch {
             let paths = ["sessions", "projects"].map { registry.root.appendingPathComponent($0).path }
             watcher = DirectoryWatcher(paths: paths, latency: Self.watchLatency) { [weak self] in self?.refresh() }
+            let timer = Timer(timeInterval: Self.pollInterval, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refresh() }
+            }
+            timer.tolerance = 2
+            RunLoop.main.add(timer, forMode: .common)
+            pollTimer = timer
         }
         refresh()
     }
@@ -113,7 +124,7 @@ public final class ClaudeTracker {
         let newRows = registry.liveSessions().map { session -> Row in
             let transcript = registry.transcriptURL(for: session)
             let mainStats = transcript.map { stats(for: $0, includeSidechain: false) } ?? TranscriptStats()
-            let subagents = transcript.map { registry.subagents(forTranscript: $0) } ?? []
+            let subagents = transcript.map { registry.subagents(forTranscript: $0, metaCache: metaCache) } ?? []
             let subagentRows = subagents.map { file -> SubagentRow in
                 let agentStats = stats(for: file.transcript, includeSidechain: true)
                 return SubagentRow(

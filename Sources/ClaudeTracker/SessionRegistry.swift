@@ -59,7 +59,8 @@ public struct SessionRegistry {
     /// Subagent transcripts for a session. They live next to the main
     /// transcript, in `<session id>/subagents/agent-<id>.jsonl`, each with a
     /// `.meta.json` file describing the agent.
-    public func subagents(forTranscript transcript: URL) -> [SubagentFile] {
+    /// `metaCache` skips decoding meta files that haven't changed since the last call.
+    public func subagents(forTranscript transcript: URL, metaCache: SubagentMetaCache? = nil) -> [SubagentFile] {
         let folder = transcript.deletingPathExtension().appendingPathComponent("subagents")
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         return files
@@ -67,7 +68,7 @@ public struct SessionRegistry {
             .map { url in
                 let id = url.deletingPathExtension().lastPathComponent
                 let metaURL = folder.appendingPathComponent("\(id).meta.json")
-                let meta = (try? Data(contentsOf: metaURL)).flatMap { try? JSONDecoder().decode(SubagentMeta.self, from: $0) }
+                let meta = metaCache.map { $0.meta(at: metaURL) } ?? SubagentMetaCache.decode(metaURL)
                 return SubagentFile(id: id, transcript: url, meta: meta)
             }
             .sorted { $0.id < $1.id }
@@ -90,4 +91,28 @@ public struct SubagentFile: Equatable, Sendable {
     public let id: String
     public let transcript: URL
     public let meta: SubagentMeta?
+}
+
+/// Subagent meta files, kept by modification date. The tracker refreshes up
+/// to five times a second while Claude works, and decoding every meta file
+/// each time grew with every subagent a session had ever run.
+public final class SubagentMetaCache {
+    private var entries: [URL: (modified: Date, meta: SubagentMeta?)] = [:]
+    /// How many files were decoded. For tests.
+    private(set) var decodeCount = 0
+
+    public init() {}
+
+    func meta(at url: URL) -> SubagentMeta? {
+        let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        if let modified, let entry = entries[url], entry.modified == modified { return entry.meta }
+        decodeCount += 1
+        let meta = Self.decode(url)
+        if let modified { entries[url] = (modified, meta) }
+        return meta
+    }
+
+    static func decode(_ url: URL) -> SubagentMeta? {
+        (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(SubagentMeta.self, from: $0) }
+    }
 }

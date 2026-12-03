@@ -12,6 +12,9 @@ public struct UsageHistoryCache: Codable, Equatable, Sendable {
     }
 
     public var version = 1
+    /// The time zone the days were worked out in. A file scanned in another
+    /// zone is read again, if it still exists (bug 15).
+    public var timeZone: String?
     /// Keyed by the file's path.
     public var files: [String: Entry] = [:]
 
@@ -36,6 +39,8 @@ public enum UsageHistoryScanner {
     /// transcripts after a while and the grid should still show those days.
     public static func scan(projects: URL, cache: UsageHistoryCache, calendar: Calendar) -> UsageHistoryCache {
         var cache = cache
+        let zoneChanged = cache.timeZone != calendar.timeZone.identifier
+        cache.timeZone = calendar.timeZone.identifier
         let keys: [URLResourceKey] = [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]
         guard let walker = FileManager.default.enumerator(at: projects, includingPropertiesForKeys: keys) else {
             return cache
@@ -45,7 +50,7 @@ public enum UsageHistoryScanner {
             let size = UInt64(values.fileSize ?? 0)
             let modified = values.contentModificationDate ?? .distantPast
             let path = url.standardizedFileURL.path
-            if let entry = cache.files[path], entry.size == size, entry.modified == modified { continue }
+            if !zoneChanged, let entry = cache.files[path], entry.size == size, entry.modified == modified { continue }
             guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { continue }
             // Subagent transcripts live in a "subagents" folder and are all sidechain lines.
             var counter = DailyTokenCounter(includeSidechain: url.pathComponents.contains("subagents"), calendar: calendar)

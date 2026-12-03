@@ -179,6 +179,25 @@ struct ClaudeTrackerTests {
         #expect(tracker.status == .idle)
     }
 
+    // Bug 10. A killed session changes no file, so nothing refreshed the
+    // tracker and the session stayed "working". A slow timer catches it.
+    @Test func deadSessionDropsOutOnRefresh() throws {
+        let home = try FakeClaudeHome()
+        try home.addSession(pid: 100, id: "s1")
+        try home.writeTranscript(id: "s1", [Line.user()])
+        var alive = true
+        let tracker = ClaudeTracker(registry: SessionRegistry(root: home.root, isAlive: { _ in alive }), watch: false)
+        #expect(tracker.anyWorking)
+        alive = false
+        tracker.refresh()
+        #expect(!tracker.anyWorking)
+        #expect(tracker.rows.isEmpty)
+    }
+
+    @Test func pollsOftenEnoughToDropDeadSessions() {
+        #expect(ClaudeTracker.pollInterval > 0 && ClaudeTracker.pollInterval <= 10)
+    }
+
     @Test func sessionWithoutTranscriptStillShows() throws {
         let home = try FakeClaudeHome()
         try home.addSession(pid: 100, id: "fresh")
@@ -206,6 +225,28 @@ struct SubagentTests {
         let found = registry.subagents(forTranscript: transcript)
         #expect(found.map(\.id) == ["agent-a", "agent-b"])
         #expect(found.first?.meta == SubagentMeta(agentType: "Explore", description: "Find files", model: "claude-haiku-5-5", finished: false))
+    }
+
+    // Every refresh, up to five times a second while Claude works, decoded
+    // every subagent's meta file again. Now only changed files are read.
+    @Test func metaIsReadAgainOnlyWhenItChanges() throws {
+        let home = try FakeClaudeHome()
+        let transcript = try home.writeTranscript(id: "s1", [Line.user()])
+        try home.addSubagent(session: "s1", id: "agent-a", lines: [Line.assistant(id: "x", sidechain: true)], finished: false)
+        let registry = SessionRegistry(root: home.root, isAlive: { _ in true })
+        let cache = SubagentMetaCache()
+
+        _ = registry.subagents(forTranscript: transcript, metaCache: cache)
+        let again = registry.subagents(forTranscript: transcript, metaCache: cache)
+        #expect(cache.decodeCount == 1)
+        #expect(again.first?.meta?.finished == false)
+
+        try home.addSubagent(session: "s1", id: "agent-a", lines: [Line.assistant(id: "x", sidechain: true)], finished: true)
+        let metaURL = home.root.appendingPathComponent("projects/-tmp-demo/s1/subagents/agent-a.meta.json")
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: metaURL.path)
+        let changed = registry.subagents(forTranscript: transcript, metaCache: cache)
+        #expect(cache.decodeCount == 2)
+        #expect(changed.first?.meta?.finished == true)
     }
 
     @Test func sessionWithoutSubagentFolderHasNone() throws {

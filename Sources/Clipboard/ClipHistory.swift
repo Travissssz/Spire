@@ -74,6 +74,41 @@ public enum CycleCommit: Equatable {
         guard history.items.indices.contains(selected) else { return .nothing }
         return .pasteItem(history.items[selected].id)
     }
+
+    /// Same rule, for a highlight held by item ID.
+    public static func decide(history: ClipHistory, selectedID: UUID?) -> CycleCommit {
+        if !history.tickedIDs.isEmpty { return .pasteTicked }
+        guard let selectedID, history.items.contains(where: { $0.id == selectedID }) else { return .nothing }
+        return .pasteItem(selectedID)
+    }
+}
+
+/// The cycle's highlight, held as an item ID rather than an index. New copies
+/// keep arriving during a cycle and push items down the list, and an index
+/// would then point at a different item (bug 11).
+public struct CycleSelection: Equatable {
+    public private(set) var id: UUID?
+
+    public init() {}
+
+    /// Starts on the newest item.
+    public mutating func begin(in items: [ClipItem]) {
+        id = items.first?.id
+    }
+
+    /// Where the highlighted item is now. Nil once it has dropped off the list.
+    public func index(in items: [ClipItem]) -> Int? {
+        guard let id else { return nil }
+        return items.firstIndex { $0.id == id }
+    }
+
+    /// Moves one item along, wrapping at both ends. If the highlighted item
+    /// has dropped off, it starts again from the newest.
+    public mutating func step(in items: [ClipItem], backwards: Bool) {
+        guard !items.isEmpty else { id = nil; return }
+        let current = index(in: items) ?? 0
+        id = items[CycleCursor.step(from: current, count: items.count, backwards: backwards)].id
+    }
 }
 
 /// Moves the cycle highlight one step, wrapping at both ends.

@@ -74,3 +74,59 @@ anyone can check that the bug stays fixed.
 - **Root cause** Measured by logging the window frame and the shape the view drew. The closed island's shape grew to make room for the star, but the window around it stayed notch-sized, so the star was drawn outside the window and clipped. `changePhase` sized the window from the side widths before the change, because the closure that sets the new widths hadn't run yet. A hover resized the window again with the new widths, which is why the star then showed.
 - **Fix** The window size now comes from `NotchGeometry.windowPlan`, which takes the side widths being moved to. `changePhase` must be given them.
 - **Tests** `widerSidesGrowTheWindowRightAway` in `Tests/IslandTests/WindowPlanTests.swift`, plus two more for shrinking and opening. Checked in the real app by logging the window frame as the star appeared.
+
+## 10. A Claude Code session could stay "working" for good
+
+- **Found** 2026-12-03, by a code review. Checked against 41 local transcripts.
+- **Symptom** The Claude star stayed on, and Keep Awake in "While Claude Code works" mode kept the Mac awake, after Claude had stopped.
+- **Root cause** There were three gaps. A session that crashed or was killed changed no file, so the file watcher never refreshed the tracker and the dead session stayed listed. Only `end_turn` ended a task, but an API error ends with `stop_sequence` on a `<synthetic>` message. And the summary a manual `/compact` writes is a plain user message, so it counted as a new prompt that no reply ever answered.
+- **Fix** The tracker also refreshes every 10 seconds (`ClaudeTracker.pollInterval`). Any stop except `tool_use` and `pause_turn` ends the task. Claude Code sometimes carries on after an API error with a fallback model, so a `tool_use` straight after an early stop reopens the task from the original prompt. Lines with `isCompactSummary` are skipped, which also keeps the task start through an auto-compact. An interrupt is now checked before a tool result in the same message, though that pairing never showed up in real transcripts.
+- **Tests** `deadSessionDropsOutOnRefresh` and `pollsOftenEnoughToDropDeadSessions` in `Tests/ClaudeTrackerTests/ReaderAndRegistryTests.swift`. In `TranscriptStatsTests.swift` there's `apiErrorEndsTheTask`, `workAfterAnApiErrorReopensTheTask`, `compactSummaryDoesNotStartATask`, `autoCompactKeepsTheTaskStart` and four more.
+
+## 11. The clipboard cycle could paste the wrong item
+
+- **Found** 2026-12-03, by a code review.
+- **Symptom** If something was copied while Ctrl+Option+V was held, releasing the keys pasted a different item from the one highlighted.
+- **Root cause** The highlight was an index into the history. The clipboard is still watched during a cycle, and a new copy goes in at the top, so every item moved down one place and the index pointed at its neighbour.
+- **Fix** `CycleSelection` holds the highlighted item's ID and works out its place in the list when needed. If the item drops off the end of the history, nothing is pasted.
+- **Tests** `newCopyMidCycleKeepsTheHighlightedItem`, `stepsWrapByItem` and `highlightedItemThatDroppedOffPastesNothing` in `Tests/ClipboardTests/ClipHistoryTests.swift`.
+
+## 12. Two pastes close together got mixed up
+
+- **Found** 2026-12-03, by a code review.
+- **Symptom** Clicking a tile while a multi-paste was running could paste the tile twice and skip part of the multi-paste.
+- **Root cause** Each paste ran as its own task, writing to the clipboard and pressing Cmd+V with waits in between. Two at once took turns at each wait, so one could replace the clipboard just before the other pressed Cmd+V.
+- **Fix** `PasteQueue` runs pastes one at a time in the order they start. A paste started during another waits for it to finish.
+- **Tests** `Tests/ClipboardTests/PasteQueueTests.swift` checks that a second job waits for the first and that jobs run in order. The Cmd+V part needs Accessibility and a real app, so it's checked by hand.
+
+## 13. The 1 hour and 3 hours pills never showed as selected
+
+- **Found** 2026-12-03, by a code review.
+- **Symptom** After tapping 1 hour or 3 hours, the headline counted down but no pill on the Keep Awake card looked selected.
+- **Root cause** Both pills were given `selected: false`. The controller only kept the end time, so the card couldn't tell which duration had been picked.
+- **Fix** `KeepAwakeController.timedDuration` keeps the duration picked. It's cleared when the mode changes or the timer runs out. The pills compare it with `KeepAwakeController.oneHour` and `threeHours`.
+- **Tests** `remembersTheChosenDurationUntilTheModeChanges` and `forgetsTheDurationWhenTheTimerRunsOut` in `Tests/KeepAwakeTests/KeepAwakeTests.swift`.
+
+## 14. The status line showed 0% on Macs set to a comma decimal
+
+- **Found** 2026-12-03, by a code review. Reproduced with `LC_ALL=de_DE.UTF-8`.
+- **Symptom** With a region such as Germany, the terminal status line read "5h 0%" whatever the real usage was.
+- **Root cause** The script rounds with `printf '%.0f%%'`, which reads numbers in the current locale. Claude Code sends "23.5", which a comma-decimal locale rejects as an invalid number. A one-off `LC_ALL=C` in front of the shell's own `printf` makes no difference, because the builtin doesn't read the locale again.
+- **Fix** The script calls `/usr/bin/printf` with `LC_ALL=C`. MyTab rewrites the installed script when its text changes, so the fix reaches existing installs at the next launch.
+- **Tests** `printsPercentagesUnderACommaDecimalLocale` in `Tests/ClaudeTrackerTests/RateLimitsTests.swift` runs the script under a German locale.
+
+## 15. Activity days drifted after a time zone change
+
+- **Found** 2026-12-03, by a code review.
+- **Symptom** After travelling, usage from near midnight could sit on the wrong day in the activity grid, which could break or stretch the streak.
+- **Root cause** The usage cache stores daily totals worked out in the time zone of the scan. Files that hadn't changed were never read again, so old days stayed in the old zone while new files used the new one.
+- **Fix** The cache records its time zone. When it differs from the current one, every transcript that still exists is read again. Transcripts Claude Code has already deleted can't be re-read, so their days stay as they were.
+- **Tests** `rescansFilesWhenTheTimeZoneChanges` in `Tests/ClaudeTrackerTests/ActivityHistoryTests.swift`.
+
+## 16. Without a notch screen the clipboard shortcut opened a hidden island
+
+- **Found** 2026-12-03, by a code review.
+- **Symptom** With the lid closed on an external display, Ctrl+Option+V showed nothing, but MyTab treated the island as open and watched every click until the next one.
+- **Root cause** The island's window is hidden when no screen has a notch, but `IslandState` didn't know that. The shortcut still moved it to open, and opening starts the click monitors.
+- **Fix** `IslandState.hasNotchScreen` is kept up to date by `IslandController`. While it's false the island can't open, and setting it to false closes an open one. The cycle itself still works without the list, so a quick Ctrl+Option+V still pastes the previous item.
+- **Tests** `cannotOpenWithoutANotchScreen` and `losingTheScreenClosesTheIsland` in `Tests/IslandTests/IslandTests.swift`.

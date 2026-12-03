@@ -11,6 +11,8 @@ public enum Paster {
     private static let vKeyCode: CGKeyCode = 9
     /// Time the target app gets to read the clipboard before the next part of a multi-paste replaces it.
     private static let betweenPastes: Duration = .milliseconds(300)
+    /// One paste at a time. A paste started during another waits its turn.
+    private static let queue = PasteQueue()
 
     /// One clipboard write followed by one Cmd+V.
     enum Chunk: Equatable {
@@ -59,7 +61,7 @@ public enum Paster {
         // The paste goes to the app in front now. If that changes while we
         // wait, the rest is skipped so nothing lands somewhere unexpected.
         let target = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        Task { @MainActor in
+        queue.enqueue {
             for (index, chunk) in chunks.enumerated() {
                 if index > 0 { try? await Task.sleep(for: betweenPastes) }
                 write(chunk, rtf: rtf, using: store)

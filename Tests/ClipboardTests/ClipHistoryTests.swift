@@ -129,4 +129,41 @@ struct CycleTests {
     @Test func emptyHistoryCommitsNothing() {
         #expect(CycleCommit.decide(history: ClipHistory(), selected: 0) == .nothing)
     }
+
+    // Bug 11. The highlight was an index, so a copy arriving mid-cycle shifted
+    // the list under it and releasing the keys pasted a different item.
+    @Test func newCopyMidCycleKeepsTheHighlightedItem() {
+        var history = ClipHistory()
+        for text in ["c", "b", "a"] { history.add(ClipItem(text: text)) }
+        var selection = CycleSelection()
+        selection.begin(in: history.items)
+        for _ in 0..<2 { selection.step(in: history.items, backwards: false) }
+        let picked = history.items[2].id
+        #expect(selection.id == picked)
+
+        history.add(ClipItem(text: "d"))
+        #expect(selection.index(in: history.items) == 3)
+        #expect(CycleCommit.decide(history: history, selectedID: selection.id) == .pasteItem(picked))
+    }
+
+    @Test func stepsWrapByItem() {
+        var history = ClipHistory()
+        for text in ["b", "a"] { history.add(ClipItem(text: text)) }
+        var selection = CycleSelection()
+        selection.begin(in: history.items)
+        selection.step(in: history.items, backwards: true)
+        #expect(selection.index(in: history.items) == 1)
+        selection.step(in: history.items, backwards: false)
+        #expect(selection.index(in: history.items) == 0)
+    }
+
+    @Test func highlightedItemThatDroppedOffPastesNothing() {
+        var history = ClipHistory()
+        history.add(ClipItem(text: "only"))
+        var selection = CycleSelection()
+        selection.begin(in: history.items)
+        for n in 0..<ClipHistory.maxItems { history.add(ClipItem(text: "new \(n)")) }
+        #expect(selection.index(in: history.items) == nil)
+        #expect(CycleCommit.decide(history: history, selectedID: selection.id) == .nothing)
+    }
 }
