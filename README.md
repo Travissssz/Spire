@@ -4,8 +4,6 @@ Spire is a small macOS app that lives in the notch and the menu bar. It has a vo
 
 On a Mac with a notch, hover over the notch to see the island and click it to open. On other screens, use the menu bar icon.
 
-> Spire is an independent project. It isn't made by or affiliated with Anthropic.
-
 ## Features
 
 ### Mixer
