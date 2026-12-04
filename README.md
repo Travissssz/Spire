@@ -13,6 +13,8 @@ On a Mac with a notch, hover over the notch to see the island and click it to op
 
 Spire only taps apps you've adjusted. The rest keep their normal audio path.
 
+While an app is tapped, macOS shows a purple Spire pill in the menu bar. That's its system audio recording indicator. Spire has to capture an app's audio to change its volume, and macOS treats that the same as recording. The audio goes straight back out to your speakers. Spire never saves it or sends it anywhere. To clear the pill, press Restore all. Every app goes back to the system volume and the taps stop.
+
 <img src=".github/images/mixer.png" alt="Mixer tab with per-app volume for Chrome, Safari and Zoom" width="560">
 
 ### Claude Code

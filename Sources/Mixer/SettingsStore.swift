@@ -29,6 +29,16 @@ public final class SettingsStore {
         } else {
             all[app] = settings
         }
+        save()
+    }
+
+    /// Puts every app back to "unchanged".
+    public func removeAll() {
+        all.removeAll()
+        save()
+    }
+
+    private func save() {
         if let data = try? JSONEncoder().encode(all) {
             defaults.set(data, forKey: storageKey)
         }

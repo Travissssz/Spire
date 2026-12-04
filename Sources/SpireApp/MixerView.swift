@@ -116,7 +116,7 @@ private struct AppRowView: View {
                 .buttonStyle(.plain)
                 .opacity(row.settings == .unchanged ? 0 : 1)
                 .disabled(row.settings == .unchanged)
-                .help("Reset to full volume and centre balance")
+                .help("Reset to match the system volume and centre balance")
             }
 
             if let error = row.error {

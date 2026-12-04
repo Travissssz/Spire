@@ -130,3 +130,11 @@ anyone can check that the bug stays fixed.
 - **Root cause** The island's window is hidden when no screen has a notch, but `IslandState` didn't know that. The shortcut still moved it to open, and opening starts the click monitors.
 - **Fix** `IslandState.hasNotchScreen` is kept up to date by `IslandController`. While it's false the island can't open, and setting it to false closes an open one. The cycle itself still works without the list, so a quick Ctrl+Option+V still pastes the previous item.
 - **Tests** `cannotOpenWithoutANotchScreen` and `losingTheScreenClosesTheIsland` in `Tests/IslandTests/IslandTests.swift`.
+
+## 17. Restore all didn't stay restored
+
+- **Found** 2026-12-04, by Travis. The purple audio capture pill went away after Restore all, and the code showed it would come back.
+- **Symptom** After Restore all, an app's custom volume or balance came back, along with the macOS capture indicator, the next time the app played sound or the output device changed.
+- **Root cause** The button called `AppMixer.stopAll()`, which stops the taps but keeps the saved settings. The next refresh saw the settings and started the taps again.
+- **Fix** The button now calls `AppMixer.restoreAll()`, which clears every saved setting through `SettingsStore.removeAll()` and then brings the taps in line. Quitting still uses `stopAll()`, so settings survive a relaunch.
+- **Tests** `removeAllClearsEverySavedAppAcrossARelaunch` in `Tests/MixerTests/SettingsStoreTests.swift`. `resetToUnchangedStopsTap` in `SessionPlannerTests` already covers taps stopping once settings are empty. The live taps need real audio, so that part is checked by hand.

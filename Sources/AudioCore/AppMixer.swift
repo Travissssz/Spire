@@ -49,7 +49,16 @@ public final class AppMixer {
         update(app) { $0 = .unchanged }
     }
 
-    /// Stops every tap, so all apps go back to their normal output.
+    /// Clears every app's settings, so all apps follow the system volume again
+    /// and no taps are left running. A tap won't come back when an app plays.
+    public func restoreAll() {
+        store.removeAll()
+        errors.removeAll()
+        reconcile(rebuildAll: false)
+    }
+
+    /// Stops every tap but keeps the settings, for quitting. The taps come
+    /// back on the next refresh, so use `restoreAll()` for the user's button.
     public func stopAll() {
         for session in sessions.values { session.stop() }
         sessions.removeAll()

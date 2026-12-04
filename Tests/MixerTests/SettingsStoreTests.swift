@@ -31,6 +31,17 @@ struct SettingsStoreTests {
         #expect(store.all.isEmpty)
     }
 
+    /// Bug 17. Restore all has to clear saved settings, or taps come back.
+    @Test func removeAllClearsEverySavedAppAcrossARelaunch() {
+        let defaults = freshDefaults()
+        let store = SettingsStore(defaults: defaults)
+        store.set(MixSettings(volume: 0.3), for: "zoom")
+        store.set(MixSettings(balance: 0.5), for: "music")
+        store.removeAll()
+        #expect(store.all.isEmpty)
+        #expect(SettingsStore(defaults: defaults).all.isEmpty)
+    }
+
     @Test func corruptSavedDataStartsEmpty() {
         let defaults = freshDefaults()
         defaults.set(Data("not json".utf8), forKey: "mixSettings")

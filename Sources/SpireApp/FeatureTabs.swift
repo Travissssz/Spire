@@ -211,7 +211,7 @@ struct FeatureContentView: View {
 
     private var appsCard: some View {
         Card(title: "Apps", systemImage: "square.grid.2x2.fill", tint: Theme.mixer) {
-            Button("Restore all") { model.mixer.stopAll() }
+            Button("Restore all") { model.mixer.restoreAll() }
                 .buttonStyle(.plain)
                 .font(Theme.caption)
                 .foregroundStyle(Theme.secondaryText)
