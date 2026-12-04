@@ -45,6 +45,24 @@ You can drag the tabs to reorder them.
 - A Mac with a notch for the island. Without one, everything works from the menu bar.
 - Xcode 16 or the Swift 6 toolchain, to build from source
 
+## Download
+
+Get `Spire-x.y.z.zip` from the [latest release](https://github.com/Travissssz/Spire/releases/latest), unzip it and move Spire.app to Applications. The download is for Apple Silicon Macs. On an Intel Mac, build from source.
+
+Spire isn't signed with an Apple Developer ID, so macOS blocks it the first time. To open it anyway, do this once.
+
+1. Open Spire.app. macOS says it can't verify the app. Click Done.
+2. Go to System Settings > Privacy & Security, scroll down and click Open Anyway next to the Spire message.
+3. Confirm with your password or Touch ID.
+
+If you prefer Terminal, this does the same thing.
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Spire.app
+```
+
+macOS asks for audio permission again after each update, because every build has a new ad hoc signature.
+
 ## Build and run
 
 ```sh
