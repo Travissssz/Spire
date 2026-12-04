@@ -23,7 +23,7 @@ struct LimitsCard: View {
                         LimitRow(label: "Weekly", window: limits.sevenDay, showsReset: false, now: context.date)
                     }
                 } else {
-                    Text("Shows after Claude Code's next reply, once the MyTab status line is set up. Needs a Pro, Max or Ultra plan.")
+                    Text("Shows after Claude Code's next reply, once the Spire status line is set up. Needs a Pro, Max or Ultra plan.")
                         .font(Theme.caption)
                         .foregroundStyle(Theme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)

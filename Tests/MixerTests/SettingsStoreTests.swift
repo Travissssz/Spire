@@ -6,7 +6,7 @@ import Testing
 struct SettingsStoreTests {
     /// A throwaway defaults domain per test, so tests never touch real settings.
     func freshDefaults() -> UserDefaults {
-        let name = "MyTabTests.\(UUID().uuidString)"
+        let name = "SpireTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
         defaults.removePersistentDomain(forName: name)
         return defaults

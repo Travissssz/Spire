@@ -53,7 +53,7 @@ struct RateLimitsTests {
 struct RateLimitsMonitorTests {
     private func tempFile() -> URL {
         FileManager.default.temporaryDirectory
-            .appendingPathComponent("mytab-limits-\(UUID().uuidString)")
+            .appendingPathComponent("spire-limits-\(UUID().uuidString)")
             .appendingPathComponent("limits.json")
     }
 
@@ -77,7 +77,7 @@ struct RateLimitsMonitorTests {
 @Suite("Status line script")
 struct StatusLineScriptTests {
     private func run(_ input: String, home: URL, locale: String? = nil) throws -> String {
-        let script = home.appendingPathComponent("Library/Application Support/MyTab/statusline.sh")
+        let script = home.appendingPathComponent("Library/Application Support/Spire/statusline.sh")
         try StatusLineScript.install(at: script)
         let process = Process()
         process.executableURL = script
@@ -96,14 +96,14 @@ struct StatusLineScriptTests {
     }
 
     @Test func savesOnlyTheLimitsAndPrintsAShortLine() throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("mytab-home-\(UUID().uuidString)")
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("spire-home-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: home) }
         let input = #"{"cwd":"/somewhere","rate_limits":{"five_hour":{"used_percentage":23.5,"resets_at":1738425600},"seven_day":{"used_percentage":41.2,"resets_at":1738857600}}}"#
 
         let line = try run(input, home: home)
         #expect(line == "5h 24% · wk 41%")
 
-        let saved = home.appendingPathComponent("Library/Application Support/MyTab/limits.json")
+        let saved = home.appendingPathComponent("Library/Application Support/Spire/limits.json")
         let data = try Data(contentsOf: saved)
         #expect(!String(decoding: data, as: UTF8.self).contains("somewhere"))
         let limits = try #require(RateLimits.parse(data, updatedAt: .now))
@@ -113,7 +113,7 @@ struct StatusLineScriptTests {
     // Bug 14. printf follows the locale, so with a comma decimal it rejected
     // "23.5" and printed 0%.
     @Test func printsPercentagesUnderACommaDecimalLocale() throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("mytab-home-\(UUID().uuidString)")
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("spire-home-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: home) }
         let input = #"{"rate_limits":{"five_hour":{"used_percentage":23.5,"resets_at":1738425600}}}"#
         let line = try run(input, home: home, locale: "de_DE.UTF-8")
@@ -121,13 +121,13 @@ struct StatusLineScriptTests {
     }
 
     @Test func inputWithoutLimitsLeavesTheFileAlone() throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("mytab-home-\(UUID().uuidString)")
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("spire-home-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: home) }
         _ = try run(#"{"rate_limits":{"seven_day":{"used_percentage":5,"resets_at":1738857600}}}"#, home: home)
         let line = try run(#"{"cwd":"/somewhere"}"#, home: home)
         #expect(line.isEmpty)
 
-        let saved = home.appendingPathComponent("Library/Application Support/MyTab/limits.json")
+        let saved = home.appendingPathComponent("Library/Application Support/Spire/limits.json")
         let limits = try #require(RateLimits.parse(try Data(contentsOf: saved), updatedAt: .now))
         #expect(limits.sevenDay?.usedPercentage == 5)
     }
@@ -136,7 +136,7 @@ struct StatusLineScriptTests {
 @Suite("Status line install")
 struct StatusLineInstallTests {
     @Test func installsOnceThenOnlyWhenChanged() throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("mytab-install-\(UUID().uuidString)")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("spire-install-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         let script = folder.appendingPathComponent("statusline.sh")
 

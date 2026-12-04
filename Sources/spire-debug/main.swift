@@ -1,6 +1,6 @@
 // Developer tool. Prints what the tracker sees, without the app.
-// Usage: swift run mytab-debug claude
-//        swift run mytab-debug history
+// Usage: swift run spire-debug claude
+//        swift run spire-debug history
 import ClaudeTracker
 import Foundation
 
@@ -41,5 +41,5 @@ func printHistory() {
 switch CommandLine.arguments.dropFirst().first {
 case "claude": MainActor.assumeIsolated { printClaudeSessions() }
 case "history": printHistory()
-default: print("Usage: mytab-debug claude | history")
+default: print("Usage: spire-debug claude | history")
 }

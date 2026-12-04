@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 import Testing
-@testable import MyTabApp
+@testable import SpireApp
 
 @Suite("IslandPanel")
 @MainActor

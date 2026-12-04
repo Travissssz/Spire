@@ -27,7 +27,7 @@ public final class GlobalHotKey {
         }
     }
 
-    /// Virtual key codes for the keys MyTab uses.
+    /// Virtual key codes for the keys Spire uses.
     public enum Key: UInt32, Sendable {
         case a = 0x00       // kVK_ANSI_A
         case c = 0x08       // kVK_ANSI_C
@@ -56,7 +56,7 @@ public final class GlobalHotKey {
         let status = RegisterEventHotKey(key.rawValue, modifiers.carbonFlags, hotKeyID,
                                          GetApplicationEventTarget(), 0, &ref)
         guard status == noErr, ref != nil else {
-            NSLog("MyTab: shortcut \(key) \(modifiers.rawValue) not registered (\(status))")
+            NSLog("Spire: shortcut \(key) \(modifiers.rawValue) not registered (\(status))")
             return nil
         }
         Self.live[id] = self

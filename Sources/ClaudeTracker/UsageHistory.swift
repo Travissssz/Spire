@@ -101,7 +101,7 @@ public final class ActivityHistory {
     public nonisolated static var defaultCacheURL: URL {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser
-        return support.appendingPathComponent("MyTab/usage-history.json")
+        return support.appendingPathComponent("Spire/usage-history.json")
     }
 
     /// Starts a background scan unless one ran recently or is still running.

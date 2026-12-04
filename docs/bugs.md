@@ -14,10 +14,10 @@ anyone can check that the bug stays fixed.
 ## 2. App crashed when the notch island changed size
 
 - **Found** 2026-12-02, on the first hands-on try of the notch island (Phase 5, Step 1).
-- **Symptom** MyTab quit soon after launch or when the island was hovered or clicked.
+- **Symptom** Spire quit soon after launch or when the island was hovered or clicked.
 - **Root cause** Crash reports showed an uncaught AppKit exception raised from `NSHostingView.updateAnimatedWindowSize` during a window layout pass. By default a hosting view resizes its window to fit the SwiftUI content. The island controller also sets the window frame while the shape animates, and the hosting view's resize landed in the middle of layout, which AppKit refuses.
 - **Fix** `IslandController.makeHostingView` sets `sizingOptions` to empty, so only the controller sizes the island window.
-- **Tests** `Tests/MyTabAppTests/IslandPanelTests.swift` checks that the island's hosting view never sizes its window. The crash itself needs a real screen, so it's also checked by hand. Hover and click the island several times and the app stays running.
+- **Tests** `Tests/SpireAppTests/IslandPanelTests.swift` checks that the island's hosting view never sizes its window. The crash itself needs a real screen, so it's also checked by hand. Hover and click the island several times and the app stays running.
 
 ## 3. Opening the island took two clicks
 
@@ -25,7 +25,7 @@ anyone can check that the bug stays fixed.
 - **Symptom** Hover worked, but the closed island usually needed a second click to open.
 - **Root cause** The island window is a non-activating panel that isn't key while closed. AppKit spends the first click on an inactive window making it key, unless the view accepts first mouse. `NSHostingView` doesn't by default, so SwiftUI's tap gesture only saw the second click.
 - **Fix** `FirstClickHostingView` overrides `acceptsFirstMouse` to return true, and `IslandController.makeHostingView` uses it.
-- **Tests** `Tests/MyTabAppTests/IslandPanelTests.swift` checks the island's hosting view accepts the first click. Also checked by hand. One click on the closed island opens it.
+- **Tests** `Tests/SpireAppTests/IslandPanelTests.swift` checks the island's hosting view accepts the first click. Also checked by hand. One click on the closed island opens it.
 
 ## 4. A quick hover and click didn't open the island
 
@@ -33,7 +33,7 @@ anyone can check that the bug stays fixed.
 - **Symptom** Moving onto the island and clicking straight away often did nothing. Waiting a moment before clicking worked.
 - **Root cause** Hovering starts a short grow animation that resizes the island. SwiftUI's tap gesture needs mouse-down and mouse-up on a view that holds still, so a click during the animation was cancelled.
 - **Fix** `IslandPanel.sendEvent` passes every left mouse-down to `onMouseDown`. `IslandController` opens the closed island right there and swallows the click. The SwiftUI tap gesture was removed. Clicks on the open island still go to its content.
-- **Tests** `Tests/MyTabAppTests/IslandPanelTests.swift` checks a mouse-down reaches the panel's handler. Also checked by hand. Hover and click at once and the island opens.
+- **Tests** `Tests/SpireAppTests/IslandPanelTests.swift` checks a mouse-down reaches the panel's handler. Also checked by hand. Hover and click at once and the island opens.
 
 ## 5. The island jumped when switching tabs
 
@@ -55,7 +55,7 @@ anyone can check that the bug stays fixed.
 
 - **Found** 2026-12-03, after the star became the only sign of a working session.
 - **Symptom** The star showed up a noticeable moment after Claude started working.
-- **Root cause** Measured by logging when each transcript line lands. Claude Code writes prompt and tool lines within about 0.1 seconds, so the delay was in MyTab. The tracker's file watcher batched changes for 1 second before refreshing, then the island's opening animation added about 0.35 seconds.
+- **Root cause** Measured by logging when each transcript line lands. Claude Code writes prompt and tool lines within about 0.1 seconds, so the delay was in Spire. The tracker's file watcher batched changes for 1 second before refreshing, then the island's opening animation added about 0.35 seconds.
 - **Fix** The watcher now batches for 0.2 seconds (`ClaudeTracker.watchLatency`).
 - **Tests** `watcherRefreshesQuickly` in `Tests/ClaudeTrackerTests/ReaderAndRegistryTests.swift` keeps the window at 0.25 seconds or less. Also checked by hand.
 
@@ -112,7 +112,7 @@ anyone can check that the bug stays fixed.
 - **Found** 2026-12-03, by a code review. Reproduced with `LC_ALL=de_DE.UTF-8`.
 - **Symptom** With a region such as Germany, the terminal status line read "5h 0%" whatever the real usage was.
 - **Root cause** The script rounds with `printf '%.0f%%'`, which reads numbers in the current locale. Claude Code sends "23.5", which a comma-decimal locale rejects as an invalid number. A one-off `LC_ALL=C` in front of the shell's own `printf` makes no difference, because the builtin doesn't read the locale again.
-- **Fix** The script calls `/usr/bin/printf` with `LC_ALL=C`. MyTab rewrites the installed script when its text changes, so the fix reaches existing installs at the next launch.
+- **Fix** The script calls `/usr/bin/printf` with `LC_ALL=C`. Spire rewrites the installed script when its text changes, so the fix reaches existing installs at the next launch.
 - **Tests** `printsPercentagesUnderACommaDecimalLocale` in `Tests/ClaudeTrackerTests/RateLimitsTests.swift` runs the script under a German locale.
 
 ## 15. Activity days drifted after a time zone change
@@ -126,7 +126,7 @@ anyone can check that the bug stays fixed.
 ## 16. Without a notch screen the clipboard shortcut opened a hidden island
 
 - **Found** 2026-12-03, by a code review.
-- **Symptom** With the lid closed on an external display, Ctrl+Option+V showed nothing, but MyTab treated the island as open and watched every click until the next one.
+- **Symptom** With the lid closed on an external display, Ctrl+Option+V showed nothing, but Spire treated the island as open and watched every click until the next one.
 - **Root cause** The island's window is hidden when no screen has a notch, but `IslandState` didn't know that. The shortcut still moved it to open, and opening starts the click monitors.
 - **Fix** `IslandState.hasNotchScreen` is kept up to date by `IslandController`. While it's false the island can't open, and setting it to false closes an open one. The cycle itself still works without the list, so a quick Ctrl+Option+V still pastes the previous item.
 - **Tests** `cannotOpenWithoutANotchScreen` and `losingTheScreenClosesTheIsland` in `Tests/IslandTests/IslandTests.swift`.

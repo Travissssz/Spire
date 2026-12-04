@@ -165,7 +165,7 @@ struct SettingsMenu: View {
 
     var body: some View {
         Menu {
-            Button("Quit MyTab") { model.quit() }
+            Button("Quit Spire") { model.quit() }
         } label: {
             Image(systemName: "gearshape.fill")
                 .font(.system(size: 12))

@@ -20,7 +20,7 @@ public final class PowerAssertion: PowerAssertionProviding {
     private var heldWithDisplay: Bool?
     private let reason: String
 
-    public init(reason: String = "MyTab Keep Awake") {
+    public init(reason: String = "Spire Keep Awake") {
         self.reason = reason
     }
 

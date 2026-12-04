@@ -2,10 +2,10 @@
 import PackageDescription
 
 let package = Package(
-    name: "MyTab",
+    name: "Spire",
     platforms: [.macOS(.v15)],
     products: [
-        .executable(name: "MyTab", targets: ["MyTabApp"]),
+        .executable(name: "Spire", targets: ["SpireApp"]),
     ],
     targets: [
         // Pure audio maths. No Core Audio calls, so everything here is unit tested.
@@ -21,9 +21,9 @@ let package = Package(
         // Clipboard history, global shortcuts and paste. Ported from ClipStack.
         .target(name: "Clipboard"),
         // Menu bar and notch app shell. Wiring only.
-        .executableTarget(name: "MyTabApp", dependencies: ["AudioCore", "Mixer", "ClaudeTracker", "KeepAwake", "Island", "Clipboard"]),
+        .executableTarget(name: "SpireApp", dependencies: ["AudioCore", "Mixer", "ClaudeTracker", "KeepAwake", "Island", "Clipboard"]),
         // Developer tool for checking modules from the terminal.
-        .executableTarget(name: "mytab-debug", dependencies: ["ClaudeTracker"]),
+        .executableTarget(name: "spire-debug", dependencies: ["ClaudeTracker"]),
         .testTarget(name: "MixerTests", dependencies: ["Mixer"]),
         .testTarget(name: "AudioCoreTests", dependencies: ["AudioCore"]),
         .testTarget(name: "ClaudeTrackerTests", dependencies: ["ClaudeTracker"]),
@@ -31,6 +31,6 @@ let package = Package(
         .testTarget(name: "IslandTests", dependencies: ["Island"]),
         .testTarget(name: "ClipboardTests", dependencies: ["Clipboard"]),
         // Guards for AppKit setup in the app shell that has crashed before.
-        .testTarget(name: "MyTabAppTests", dependencies: ["MyTabApp"]),
+        .testTarget(name: "SpireAppTests", dependencies: ["SpireApp"]),
     ]
 )

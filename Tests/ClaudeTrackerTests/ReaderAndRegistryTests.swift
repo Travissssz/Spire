@@ -7,7 +7,7 @@ final class FakeClaudeHome {
     let root: URL
 
     init() throws {
-        root = FileManager.default.temporaryDirectory.appendingPathComponent("MyTabTests-\(UUID().uuidString)")
+        root = FileManager.default.temporaryDirectory.appendingPathComponent("SpireTests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root.appendingPathComponent("sessions"), withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: root.appendingPathComponent("projects/-tmp-demo"), withIntermediateDirectories: true)
     }

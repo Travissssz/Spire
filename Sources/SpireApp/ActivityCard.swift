@@ -52,7 +52,7 @@ struct ActivityCard: View {
     private func summary(_ grid: ActivityGrid) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             bigNumber(grid.lifetimeTokens, label: "tokens in total")
-                .help("Every day MyTab has read, including transcripts Claude Code has since deleted")
+                .help("Every day Spire has read, including transcripts Claude Code has since deleted")
             bigNumber(grid.thisWeekTokens, label: "tokens this week")
         }
     }

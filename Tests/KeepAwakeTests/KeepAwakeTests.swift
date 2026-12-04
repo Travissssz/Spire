@@ -118,7 +118,7 @@ struct PowerAssertionTests {
     }
 
     @Test func realAssertionIsListedByMacOSAndReleased() {
-        let name = "MyTab test \(UUID().uuidString)"
+        let name = "Spire test \(UUID().uuidString)"
         let assertion = PowerAssertion(reason: name)
         #expect(assertion.hold(keepDisplayOn: false))
         #expect(ownAssertionNames().contains(name))

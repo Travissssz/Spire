@@ -4,15 +4,15 @@ import Foundation
 ///
 /// It's kept here as text and written to a fixed place on every launch, so
 /// the `statusLine` setting is the same on every Mac and survives moving or
-/// deleting the repo. A new MyTab version updates it automatically.
+/// deleting the repo. A new Spire version updates it automatically.
 public enum StatusLineScript {
     public static let defaultURL = FileManager.default
         .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("MyTab/statusline.sh")
+        .appendingPathComponent("Spire/statusline.sh")
 
     /// What goes in `statusLine.command` in `~/.claude/settings.json`.
     /// Claude Code runs it through a shell, which fills in `$HOME`.
-    public static let settingsCommand = #""$HOME/Library/Application Support/MyTab/statusline.sh""#
+    public static let settingsCommand = #""$HOME/Library/Application Support/Spire/statusline.sh""#
 
     /// Writes the script if it's missing or out of date, and makes it
     /// executable. Returns true when it wrote the file.
@@ -29,20 +29,20 @@ public enum StatusLineScript {
 
     public static let source = #"""
 #!/bin/sh
-# Claude Code status line for MyTab.
+# Claude Code status line for Spire.
 #
 # Claude Code pipes a JSON blob to this script after each reply. Pro, Max and
 # Ultra plans include the 5-hour and weekly usage limits in it. The script
-# saves only that rate_limits part for MyTab's Claude Code tab, then prints a
+# saves only that rate_limits part for Spire's Claude Code tab, then prints a
 # short line for the terminal, such as "5h 23% · wk 41%".
 #
 # It sends nothing anywhere and makes no requests, so it uses no usage.
 #
-# MyTab writes this file on every launch, so don't edit it here. Set it up
+# Spire writes this file on every launch, so don't edit it here. Set it up
 # once in ~/.claude/settings.json, the same line on every Mac:
-#   "statusLine": { "type": "command", "command": "\"$HOME/Library/Application Support/MyTab/statusline.sh\"" }
+#   "statusLine": { "type": "command", "command": "\"$HOME/Library/Application Support/Spire/statusline.sh\"" }
 
-dir="$HOME/Library/Application Support/MyTab"
+dir="$HOME/Library/Application Support/Spire"
 file="$dir/limits.json"
 
 # Blobs without limits (before the first reply, or an API key account) are
@@ -50,7 +50,7 @@ file="$dir/limits.json"
 limits=$(plutil -extract rate_limits json -o - - 2>/dev/null) || exit 0
 
 mkdir -p "$dir"
-# Write then rename, so MyTab never reads a half-written file.
+# Write then rename, so Spire never reads a half-written file.
 tmp="$file.$$"
 printf '%s\n' "$limits" > "$tmp" && mv -f "$tmp" "$file"
 

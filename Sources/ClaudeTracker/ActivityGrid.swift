@@ -17,7 +17,7 @@ public struct ActivityGrid: Equatable, Sendable {
     public let busiest: Cell?
     /// Days in a row with activity, ending today. If today has none yet, ending yesterday.
     public let streak: Int
-    /// Every day MyTab knows about, not only the visible weeks.
+    /// Every day Spire knows about, not only the visible weeks.
     public let lifetimeTokens: Int
     /// The current calendar week so far, which is the grid's last column.
     public let thisWeekTokens: Int

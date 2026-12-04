@@ -1,8 +1,9 @@
 import AppKit
+import ClaudeTracker
 import SwiftUI
 
 @main
-struct MyTabApp: App {
+struct SpireApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     var body: some Scene {
@@ -20,8 +21,15 @@ struct MyTabApp: App {
 /// Creates the island once the app has launched, so there is exactly one panel.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let model = AppModel()
+    let model: AppModel
     private var island: IslandController?
+
+    override init() {
+        // Before AppModel, whose features create and read the Spire folder.
+        SupportFolder.migrate()
+        model = AppModel()
+        super.init()
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         island = IslandController(model: model)

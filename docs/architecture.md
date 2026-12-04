@@ -1,6 +1,6 @@
 # Architecture
 
-MyTab is a macOS menu bar and notch app built as one Swift package. All logic lives in library modules so it can be tested with `swift test`. The app target only wires modules to SwiftUI views.
+Spire is a macOS menu bar and notch app built as one Swift package. All logic lives in library modules so it can be tested with `swift test`. The app target only wires modules to SwiftUI views.
 
 ## Modules
 
@@ -12,8 +12,8 @@ MyTab is a macOS menu bar and notch app built as one Swift package. All logic li
 | `KeepAwake` | Holds an IOKit power assertion on demand, for a set time, or while Claude Code is working. | `KeepAwakeTests` |
 | `Island` | Geometry and open or closed state for the notch island. Pure, no AppKit. | `IslandTests` |
 | `Clipboard` | Clipboard history (last 10 copies), global shortcuts and paste. Ported from ClipStack. | `ClipboardTests`, manual |
-| `MyTabApp` | Menu bar and notch UI. `AppModel` owns the features and links Claude Code activity to Keep Awake. `IslandController` connects the island state to a real window. No other logic. | `MyTabAppTests` (window setup), manual |
-| `mytab-debug` | Terminal tool for developers. `swift run mytab-debug claude` prints what the tracker sees. | Manual |
+| `SpireApp` | Menu bar and notch UI. `AppModel` owns the features and links Claude Code activity to Keep Awake. `IslandController` connects the island state to a real window. No other logic. | `SpireAppTests` (window setup), manual |
+| `spire-debug` | Terminal tool for developers. `swift run spire-debug claude` prints what the tracker sees. | Manual |
 
 ## How the mixer works
 
@@ -36,16 +36,20 @@ Taps need macOS 14.2 or later and the System Audio Recording permission. The pac
 - The task timer starts at the user's latest prompt and stops at Claude's final reply (`stop_reason` of `end_turn`) or an Esc interrupt. Tool results and local slash commands like `/context` don't restart it.
 - `DirectoryWatcher` uses FSEvents to refresh when those folders change.
 
-- The activity grid reads every transcript under `~/.claude/projects/`, subagents included. `DailyTokenCounter` adds up tokens per local day with the same rules as `TranscriptStats`. `UsageHistoryScanner` keeps the per-file totals in `~/Library/Application Support/MyTab/usage-history.json` and re-reads only files whose size or date changed. Entries for deleted transcripts are kept, because Claude Code removes old transcripts after 30 days by default. `ActivityHistory` runs the scan in the background, at most once a minute, when the Claude Code tab opens. `swift run mytab-debug history` prints the daily totals.
+- The activity grid reads every transcript under `~/.claude/projects/`, subagents included. `DailyTokenCounter` adds up tokens per local day with the same rules as `TranscriptStats`. `UsageHistoryScanner` keeps the per-file totals in `~/Library/Application Support/Spire/usage-history.json` and re-reads only files whose size or date changed. Entries for deleted transcripts are kept, because Claude Code removes old transcripts after 30 days by default. `ActivityHistory` runs the scan in the background, at most once a minute, when the Claude Code tab opens. `swift run spire-debug history` prints the daily totals.
 
 These file formats aren't documented by Anthropic and can change in any Claude Code update. All parsing lives in `TranscriptStats` and `SessionRegistry`, and the tests use synthetic lines in the same shape, so a format change shows up as failing tests.
+
+## Support folder
+
+Spire keeps its files in `~/Library/Application Support/Spire`. The app was called MyTab before, so on launch `SupportFolder.migrate()` moves anything left in the old `MyTab` folder across, before any feature touches the folder. A file already in `Spire` is never overwritten, and the old folder is removed once it's empty.
 
 ## Usage limits
 
 Claude Code keeps no record of the 5-hour and weekly limits on disk. It does pass them to a status line command after each reply, in the `rate_limits` part of its input (Pro, Max and Ultra plans only).
 
-- The status line script lives in `StatusLineScript` as text. MyTab writes it to `~/Library/Application Support/MyTab/statusline.sh` on every launch, so the setting is the same on every Mac and survives moving the repo. Set it once in `~/.claude/settings.json` as `"statusLine": { "type": "command", "command": "\"$HOME/Library/Application Support/MyTab/statusline.sh\"" }`.
-- The script saves only `rate_limits` to `~/Library/Application Support/MyTab/limits.json`, using the built-in `plutil`, and prints a short line such as `5h 32% · wk 29%`. Input without limits is skipped, so it never wipes good numbers. It makes no requests and uses no usage.
+- The status line script lives in `StatusLineScript` as text. Spire writes it to `~/Library/Application Support/Spire/statusline.sh` on every launch, so the setting is the same on every Mac and survives moving the repo. Set it once in `~/.claude/settings.json` as `"statusLine": { "type": "command", "command": "\"$HOME/Library/Application Support/Spire/statusline.sh\"" }`.
+- The script saves only `rate_limits` to `~/Library/Application Support/Spire/limits.json`, using the built-in `plutil`, and prints a short line such as `5h 32% · wk 29%`. Input without limits is skipped, so it never wipes good numbers. It makes no requests and uses no usage.
 - `RateLimitsMonitor` in `ClaudeTracker` watches that file. `RateLimits` parses it and is fully tested, as is the script itself.
 - The numbers only change while a session replies. A window whose reset time has passed shows 0%, and the card says when the numbers were last updated.
 
@@ -62,7 +66,7 @@ Claude Code keeps no record of the 5-hour and weekly limits on disk. It does pas
 - `ClipHistory` holds the list rules (cap, repeats, ticks, collect mode). It's pure and fully tested. `PreviewText` cuts tile text to 140 characters.
 - `GlobalHotKey` wraps Carbon `RegisterEventHotKey`. It needs no permission and swallows the keypress. The shortcuts are Ctrl+Option with V (cycle, add Shift to go back), C (collect mode) and A (paste ticked).
 - `CycleSession` runs the cycle. Each V press moves the highlight, and releasing Ctrl or Option pastes. Return and Esc shortcuts are registered only while cycling. The island opens on the Clipboard tab without taking keyboard focus.
-- `Paster` writes to the clipboard, waits for the shortcut keys to come up, then posts Cmd+V. That needs Accessibility permission. It skips the paste if the front app changed, or if MyTab itself is in front. The item stays on the clipboard either way.
+- `Paster` writes to the clipboard, waits for the shortcut keys to come up, then posts Cmd+V. That needs Accessibility permission. It skips the paste if the front app changed, or if Spire itself is in front. The item stays on the clipboard either way.
 - Before a paste the island hands keyboard focus back, otherwise Cmd+V would go to the island.
 
 ## How the notch island works
@@ -76,4 +80,4 @@ Claude Code keeps no record of the 5-hour and weekly limits on disk. It does pas
 ## Building
 
 - `scripts/test.sh` runs all unit tests.
-- `scripts/build-app.sh` builds `build/MyTab.app`. Set `MYTAB_SIGN_IDENTITY` to sign with your own certificate, which stops macOS asking for audio permission after every rebuild.
+- `scripts/build-app.sh` builds `build/Spire.app`. Set `SPIRE_SIGN_IDENTITY` to sign with your own certificate, which stops macOS asking for audio permission after every rebuild.

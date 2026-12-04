@@ -85,7 +85,7 @@ public final class RateLimitsMonitor {
 
     public static let defaultFile = FileManager.default
         .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("MyTab/limits.json")
+        .appendingPathComponent("Spire/limits.json")
 
     @ObservationIgnored private let file: URL
     @ObservationIgnored private var watcher: DirectoryWatcher?

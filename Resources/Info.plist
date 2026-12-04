@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key>
-    <string>dev.mytab.MyTab</string>
+    <string>io.github.travissssz.Spire</string>
     <key>CFBundleName</key>
-    <string>MyTab</string>
+    <string>Spire</string>
     <key>CFBundleExecutable</key>
-    <string>MyTab</string>
+    <string>Spire</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -19,6 +19,6 @@
     <key>LSUIElement</key>
     <true/>
     <key>NSAudioCaptureUsageDescription</key>
-    <string>MyTab needs this to change the volume and balance of individual apps.</string>
+    <string>Spire needs this to change the volume and balance of individual apps.</string>
 </dict>
 </plist>

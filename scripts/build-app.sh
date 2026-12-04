@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Builds MyTab.app into build/.
+# Builds Spire.app into build/.
 # Usage: scripts/build-app.sh [debug|release]
-# Set MYTAB_SIGN_IDENTITY to a signing identity name to keep macOS permissions
+# Set SPIRE_SIGN_IDENTITY to a signing identity name to keep macOS permissions
 # between builds. Without it the app is signed ad hoc.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 config="${1:-debug}"
-swift build -c "$config" --product MyTab
-bin="$(swift build -c "$config" --show-bin-path)/MyTab"
+swift build -c "$config" --product Spire
+bin="$(swift build -c "$config" --show-bin-path)/Spire"
 
-app="build/MyTab.app"
+app="build/Spire.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
-cp "$bin" "$app/Contents/MacOS/MyTab"
+cp "$bin" "$app/Contents/MacOS/Spire"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 
-codesign --force --sign "${MYTAB_SIGN_IDENTITY:--}" "$app"
+codesign --force --sign "${SPIRE_SIGN_IDENTITY:--}" "$app"
 echo "Built $app"

@@ -4,7 +4,7 @@ import Observation
 import SwiftUI
 
 /// A borderless window that floats over the menu bar around the notch.
-/// It can take key status so Escape works, without bringing MyTab to the front.
+/// It can take key status so Escape works, without bringing Spire to the front.
 final class IslandPanel: NSPanel {
     init() {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
@@ -263,7 +263,7 @@ final class IslandController {
         }) {
             mouseMonitors.append(global)
         }
-        // Clicks in MyTab's other windows, such as the menu bar dropdown.
+        // Clicks in Spire's other windows, such as the menu bar dropdown.
         if let local = NSEvent.addLocalMonitorForEvents(matching: clicks, handler: { [weak self] event in
             MainActor.assumeIsolated {
                 if let self, event.window !== self.panel { self.send(.clickedOutside) }

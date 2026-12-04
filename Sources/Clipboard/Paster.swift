@@ -100,7 +100,7 @@ public enum Paster {
             try? await Task.sleep(for: .milliseconds(20))
         }
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        // Never paste into MyTab itself, such as from the menu bar dropdown.
+        // Never paste into Spire itself, such as from the menu bar dropdown.
         // The item is on the clipboard either way.
         guard front == target, front != ProcessInfo.processInfo.processIdentifier else { return false }
         return postCommandV()

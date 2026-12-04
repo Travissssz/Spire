@@ -23,7 +23,7 @@ public final class ProcessTapSession {
     private var tapID = AudioObjectID(kAudioObjectUnknown)
     private var aggregateID = AudioObjectID(kAudioObjectUnknown)
     private var ioProcID: AudioDeviceIOProcID?
-    private let ioQueue = DispatchQueue(label: "MyTab.tap-io", qos: .userInteractive)
+    private let ioQueue = DispatchQueue(label: "Spire.tap-io", qos: .userInteractive)
 
     public init(processIDs: [AudioObjectID], label: String, control: GainControl = GainControl()) {
         self.processIDs = processIDs
@@ -64,7 +64,7 @@ public final class ProcessTapSession {
     private func createTap() throws -> String {
         let description = CATapDescription(stereoMixdownOfProcesses: processIDs)
         description.uuid = UUID()
-        description.name = "MyTab tap \(label)"
+        description.name = "Spire tap \(label)"
         description.isPrivate = true
         description.muteBehavior = .mutedWhenTapped
         try check(AudioHardwareCreateProcessTap(description, &tapID), "Create process tap")
@@ -88,7 +88,7 @@ public final class ProcessTapSession {
             throw TapSessionError.noOutputDevice
         }
         let settings: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "MyTab \(label)",
+            kAudioAggregateDeviceNameKey: "Spire \(label)",
             kAudioAggregateDeviceUIDKey: UUID().uuidString,
             kAudioAggregateDeviceMainSubDeviceKey: outputUID,
             kAudioAggregateDeviceIsPrivateKey: true,

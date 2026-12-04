@@ -199,7 +199,7 @@ struct UsageHistoryTimeZoneTests {
     }
 
     @Test func rescansFilesWhenTheTimeZoneChanges() throws {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("mytab-usage-\(UUID().uuidString)")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("spire-usage-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         // 23:30 in London on 2 December is 15:30 in San Francisco the same day,
