@@ -15,12 +15,16 @@ On a Mac with a notch, hover over the notch to see the island and click it to op
 
 Spire only taps apps you've adjusted. The rest keep their normal audio path.
 
+<img src=".github/images/mixer.png" alt="Mixer tab with per-app volume for Chrome, Safari and Zoom" width="560">
+
 ### Claude Code
 
 - See each running session with its tokens, context use and a task timer
 - Running subagents show up under the session that started them
 - An activity grid shows tokens per day. It keeps days whose transcripts Claude Code has already deleted.
 - A limits card shows your 5-hour and weekly usage (Pro, Max and Ultra plans, needs the status line set up)
+
+<img src=".github/images/claude-code.png" alt="Claude Code tab with usage limits, a live session and the activity grid" width="560">
 
 ### Keep Awake
 
@@ -32,6 +36,8 @@ Keep the Mac awake on demand, for a set time, or only while Claude Code is worki
 - Ctrl+Option+V cycles through them and pastes when you let go. Add Shift to go back.
 - Ctrl+Option+C turns on collect mode, and Ctrl+Option+A pastes the copies you ticked
 - Spire skips copies from password managers
+
+<img src=".github/images/clipboard.png" alt="Clipboard tab with recent images and text" width="560">
 
 You can drag the tabs to reorder them.
 
